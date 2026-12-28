@@ -1,0 +1,70 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Request, RoomView } from './protocol';
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const key = import.meta.env.VITE_SUPABASE_KEY as string | undefined;
+/** Nur für Tests: Adresse eines lokalen Servers aus tools/dev-server.ts. */
+const local = import.meta.env.VITE_LOCAL_SERVER as string | undefined;
+export const onlineReady = !!((url && key) || local);
+
+const ROOM = 'hexenhain.raum.v1', NAME = 'hexenhain.name.v1';
+const read = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
+const write = (k: string, v: string) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* ohne Speicher spielbar */ } };
+export const lastRoom = () => read(ROOM);
+export const rememberRoom = (code: string) => write(ROOM, code);
+export const lastName = () => read(NAME);
+export const rememberName = (name: string) => write(NAME, name);
+
+let client: SupabaseClient | null = null;
+let uid = '';
+async function connect(): Promise<SupabaseClient> {
+  client ??= createClient(url!, key!);
+  const { data } = await client.auth.getSession();
+  let user = data.session?.user;
+  if (!user) {
+    const signed = await client.auth.signInAnonymously();
+    if (signed.error || !signed.data.user) throw new Error('Keine Verbindung zum Spielserver.');
+    user = signed.data.user;
+  }
+  uid = user.id;
+  return client;
+}
+
+function localUser() {
+  uid ||= sessionStorage.getItem('uid') ?? crypto.randomUUID();
+  sessionStorage.setItem('uid', uid);
+  return uid;
+}
+
+export async function send(req: Request): Promise<RoomView> {
+  let reply: RoomView | { error: string };
+  try {
+    if (local) {
+      reply = await (await fetch(local, { method: 'POST', headers: { 'x-user': localUser() }, body: JSON.stringify(req) })).json();
+    } else {
+      const { data, error } = await (await connect()).functions.invoke('game', { body: req });
+      if (error) throw error;
+      reply = data;
+    }
+  } catch { throw new Error('Keine Verbindung zum Spielserver. Prüfe dein Internet.'); }
+  if ('error' in reply) throw new Error(reply.error);
+  return reply;
+}
+
+/** Meldet jede Änderung des Raums. Zusätzlich wird regelmäßig nachgefragt, falls die Live-Verbindung abreißt. */
+export function follow(code: string, onView: (v: RoomView) => void): () => void {
+  let stopped = false;
+  const refresh = () => { if (!document.hidden) void send({ type: 'get', code }).then((v) => { if (!stopped) onView(v); }).catch(() => {}); };
+  const timer = setInterval(refresh, local ? 700 : 12_000);
+  document.addEventListener('visibilitychange', refresh);
+  let leave = () => {};
+  if (!local) void connect().then((c) => {
+    if (stopped) return;
+    const channel = c.channel(`raum-${code}`).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `code=eq.${code}` }, ({ new: r }) => {
+      if (Array.isArray(r.members)) onView({ code, version: r.version, status: r.status, names: r.names, game: r.game, me: r.members.indexOf(uid), changed: Date.parse(r.changed) });
+      else refresh();
+    }).subscribe((status) => { if (status === 'SUBSCRIBED') refresh(); });
+    leave = () => void c.removeChannel(channel);
+  }).catch(() => {});
+  return () => { stopped = true; clearInterval(timer); document.removeEventListener('visibilitychange', refresh); leave(); };
+}

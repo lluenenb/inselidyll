@@ -1,0 +1,111 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { follow, lastName, rememberName, rememberRoom, send } from '../online/client';
+import type { Action, Mode } from '../engine/game';
+import { cleanCode, CODE_LENGTH, MAX_PLAYERS, type Request, type RoomView } from '../online/protocol';
+import { animalImage } from '../scene/cardArt';
+import { GameScreen } from './GameScreen';
+import { BackIcon } from './icons';
+import { AVATARS, type Table } from './tableView';
+
+const inviteLink = (code: string) => `${location.origin}${location.pathname}#raum-${code}`;
+
+const MODES: { id: Mode; name: string; text: string }[] = [
+  { id: 'turns', name: 'Nacheinander', text: 'Alle sehen live, welche Steine genommen und wohin sie gesetzt werden.' },
+  { id: 'overlap', name: 'Nebeneinander', text: 'Während du baust, wählt schon die nächste Person. Das geht schneller.' },
+];
+
+/** Raum eröffnen, beitreten, warten und gemeinsam spielen. */
+export function Lobby({ invited, onMenu }: { invited: string; onMenu: () => void }) {
+  const [room, setRoom] = useState<RoomView | null>(null);
+  const [name, setName] = useState(lastName);
+  const [code, setCode] = useState(invited);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(!!invited);
+  const [copied, setCopied] = useState(false);
+  const [mode, setMode] = useState<Mode>('turns');
+  const version = useRef(0);
+  const drafts = useRef<{ busy: boolean; next: Action[] | null }>({ busy: false, next: null });
+
+  const receive = useCallback((v: RoomView) => {
+    // Ältere Nachrichten können nach neueren ankommen.
+    if (v.version < version.current || v.me < 0) return;
+    if (v.version === version.current) return;
+    version.current = v.version;
+    setRoom(v);
+  }, []);
+  const ask = useCallback(async (req: Request) => {
+    const v = await send(req);
+    receive(v);
+    rememberRoom(v.code);
+    if (location.hash !== `#raum-${v.code}`) history.replaceState(null, '', `#raum-${v.code}`);
+  }, [receive]);
+  const attempt = async (req: Request) => {
+    setBusy(true); setError('');
+    try { await ask(req); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+
+  // Wer schon im Raum sitzt, landet nach dem Neuladen direkt wieder dort.
+  useEffect(() => { if (invited) void ask({ type: 'get', code: invited }).catch(() => {}).finally(() => setBusy(false)); }, []);
+  const roomCode = room?.code;
+  useEffect(() => (roomCode ? follow(roomCode, receive) : undefined), [roomCode, receive]);
+
+  const leave = () => { rememberRoom(room?.status === 'playing' ? room.code : ''); history.replaceState(null, '', location.pathname + location.search); onMenu(); };
+
+  /** Schickt immer nur den neuesten Zwischenstand; ein verlorener ist nicht schlimm. */
+  const draft = async (roomId: string, actions: Action[]) => {
+    const d = drafts.current;
+    d.next = actions;
+    if (d.busy) return;
+    d.busy = true;
+    while (d.next) { const now = d.next; d.next = null; await send({ type: 'draft', code: roomId, actions: now }).then(receive, () => {}); }
+    d.busy = false;
+  };
+
+  if (room?.game) {
+    const table: Table = {
+      room,
+      take: (display, card) => ask({ type: 'take', code: room.code, display, card }),
+      finish: (actions) => { drafts.current.next = null; return ask({ type: 'finish', code: room.code, actions }); },
+      draft: (actions) => void draft(room.code, actions),
+      nudge: () => ask({ type: 'nudge', code: room.code }),
+      again: () => ask({ type: 'again', code: room.code }),
+    };
+    return <GameScreen start={{ base: room.game, actions: room.game.players[room.me].building ? room.game.draft ?? [] : [] }} table={table} onMenu={leave} onNew={leave} />;
+  }
+
+  const share = async () => {
+    const url = inviteLink(room!.code);
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Inselidyll', text: 'Spiel mit mir Inselidyll!', url });
+      else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); }
+    } catch (e) { if ((e as Error).name !== 'AbortError') setError(`Kopieren ging nicht. Der Code ist ${room!.code}.`); }
+  };
+  const remember = () => rememberName(name.trim());
+
+  return (
+    <main className="lobby">
+      <div className="lobby-box">
+        <header><button type="button" className="round" aria-label="Zurück" onClick={leave}><BackIcon /></button><h1>{room ? 'Euer Raum' : 'Zusammen spielen'}</h1></header>
+        {room ? <>
+          <p className="code" aria-label={`Raumcode ${room.code}`}>{room.code}</p>
+          <button type="button" className="primary" onClick={() => void share()}>{copied ? 'Link kopiert' : 'Einladungslink teilen'}</button>
+          <ul className="people">{Array.from({ length: MAX_PLAYERS }, (_, i) => <li key={i} className={room.names[i] ? '' : 'empty'}>
+            {room.names[i] ? <><img src={animalImage(AVATARS[i])} alt="" /><span>{room.names[i]}{i === room.me && ' (du)'}</span></> : <span>Noch frei</span>}</li>)}</ul>
+          {room.me === 0 && <div className="modes" role="radiogroup" aria-label="Spielweise">{MODES.map((m) => <button type="button" key={m.id} role="radio" aria-checked={mode === m.id} className={mode === m.id ? 'selected' : ''} onClick={() => setMode(m.id)}><b>{m.name}</b><span>{m.text}</span></button>)}</div>}
+          {room.me === 0 ? <button type="button" className="primary" disabled={busy || room.names.length < 2} onClick={() => void attempt({ type: 'start', code: room.code, mode })}>
+            {room.names.length < 2 ? 'Warte auf Mitspielende …' : `Mit ${room.names.length} Personen starten`}</button>
+            : <p className="calm">{room.names[0]} startet die Partie.</p>}
+        </> : <>
+          <label>Dein Name<input id="name" value={name} maxLength={16} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
+          {invited ? <button type="button" className="primary" disabled={busy || !name.trim()} onClick={() => { remember(); void attempt({ type: 'join', code: invited, name }); }}>Raum {invited} beitreten</button> : <>
+            <button type="button" className="primary" disabled={busy || !name.trim()} onClick={() => { remember(); void attempt({ type: 'create', name }); }}>Neuen Raum eröffnen</button>
+            <p className="or">oder mit Code beitreten</p>
+            <div className="join"><input id="code" aria-label="Raumcode" placeholder="Code" value={code} autoCapitalize="characters" autoComplete="off" onChange={(e) => setCode(cleanCode(e.target.value))} />
+              <button type="button" disabled={busy || !name.trim() || code.length < CODE_LENGTH} onClick={() => { remember(); void attempt({ type: 'join', code, name }); }}>Beitreten</button></div></>}
+          <p className="calm">2 bis 5 Personen, ohne Anmeldung. Dein Name ist nur im Raum sichtbar.</p>
+        </>}
+        {error && <p className="error" role="alert">{error}</p>}
+      </div>
+    </main>
+  );
+}

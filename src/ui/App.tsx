@@ -1,0 +1,71 @@
+import { useEffect, useMemo, useState } from 'react';
+import { cellAt } from '../engine/board';
+import { emptyBoard, newGame } from '../engine/game';
+import type { Stone } from '../engine/landscape';
+import { BoardView } from './BoardView';
+import { lastRoom, onlineReady } from '../online/client';
+import { cleanCode } from '../online/protocol';
+import { GameScreen } from './GameScreen';
+import { Lobby } from './Lobby';
+import { Rules } from './Rules';
+import { loadBest, loadSession, type Session } from './storage';
+import { tutorialGame } from './tutorial';
+
+/** Fertige Insel für das Hauptmenü. */
+function showcase() {
+  const b = emptyBoard();
+  const put = (q: number, r: number, stack: Stone[], animal: string | null = null) => { b[cellAt(q, r)] = { stack, animal }; };
+  put(-1, -2, ['rock', 'rock', 'rock'], 'ibex'); put(0, -2, ['rock', 'rock']); put(1, -2, ['wood', 'wood', 'leaf']); put(2, -2, ['wood', 'leaf']);
+  put(-2, -1, ['rock']); put(-1, -1, ['rock', 'rock']); put(0, -1, ['wood', 'wood', 'leaf'], 'owl'); put(1, -1, ['wood', 'leaf']); put(2, -1, ['leaf']);
+  put(-3, 0, ['wood', 'leaf']); put(-2, 0, ['water']); put(-1, 0, ['water'], 'kingfisher'); put(0, 0, ['wood', 'leaf']); put(1, 0, ['rock', 'house']); put(2, 0, ['field']);
+  put(-3, 1, ['leaf']); put(-2, 1, ['field']); put(-1, 1, ['water']); put(0, 1, ['water']); put(1, 1, ['field'], 'hare');
+  put(-3, 2, ['field']); put(-2, 2, ['wood', 'house'], 'stork'); put(-1, 2, ['leaf']); put(0, 2, ['water']);
+  return b;
+}
+
+type Screen = { name: 'menu' } | { name: 'online'; code: string } | { name: 'game'; id: number; session: Session; tutorial: boolean };
+
+/** Einladungslinks enden auf #raum-CODE. */
+const invitation = () => (onlineReady ? cleanCode(location.hash.match(/^#raum-(\w+)/)?.[1] ?? '') : '');
+
+export function App() {
+  const [screen, setScreen] = useState<Screen>(() => (invitation() ? { name: 'online', code: invitation() } : { name: 'menu' }));
+  useEffect(() => {
+    const go = () => { const code = invitation(); if (code) setScreen({ name: 'online', code }); };
+    addEventListener('hashchange', go);
+    return () => removeEventListener('hashchange', go);
+  }, []);
+  const open = (session: Session, tutorial = false) => setScreen({ name: 'game', id: Date.now(), session, tutorial });
+  const fresh = () => open({ base: newGame(1, Math.floor(Math.random() * 2 ** 31)), actions: [] });
+  if (screen.name === 'game') {
+    return <GameScreen key={screen.id} start={screen.session} tutorial={screen.tutorial} onMenu={() => setScreen({ name: 'menu' })} onNew={fresh} />;
+  }
+  if (screen.name === 'online') return <Lobby key={screen.code} invited={screen.code} onMenu={() => setScreen({ name: 'menu' })} />;
+  return <Menu onOnline={(code) => setScreen({ name: 'online', code })} onNew={fresh} onResume={open} onTutorial={() => open({ base: tutorialGame(), actions: [] }, true)} />;
+}
+
+const MENU_INSETS = { top: 150, right: 0, bottom: 270 };
+
+function Menu({ onNew, onResume, onTutorial, onOnline }: { onOnline: (code: string) => void; onNew: () => void; onResume: (s: Session) => void; onTutorial: () => void }) {
+  const [rules, setRules] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const saved = useMemo(loadSession, []);
+  const best = useMemo(loadBest, []);
+  const room = useMemo(lastRoom, []);
+  const cells = useMemo(showcase, []);
+  return (
+    <main className="menu">
+      <div className="menu-title"><h1>Inselidyll</h1><p>Baue deine Insel und locke Tiere an.</p></div>
+      <BoardView cells={cells} time={0.3} insets={MENU_INSETS} spin />
+      <nav className="menu-nav">
+        {asking ? <><p>Deine laufende Partie geht dabei verloren.</p><button type="button" className="primary" onClick={onNew}>Trotzdem neu starten</button><button type="button" onClick={() => setAsking(false)}>Zurück</button></> : <>
+          {saved && <button type="button" className="primary" onClick={() => onResume(saved)}>Weiterspielen</button>}
+          <button type="button" className={saved ? '' : 'primary'} onClick={() => (saved ? setAsking(true) : onNew())}>{saved ? 'Neue Solo-Partie' : 'Allein spielen'}</button>
+          {onlineReady && <button type="button" onClick={() => onOnline(room)}>{room ? `Zurück in Raum ${room}` : 'Zusammen spielen'}</button>}
+          <div className="pair"><button type="button" onClick={onTutorial}>Tutorial</button><button type="button" onClick={() => setRules(true)}>Regeln</button></div>
+          {best > 0 && <p>Dein Rekord: {best} Punkte</p>}</>}
+      </nav>
+      {rules && <Rules onClose={() => setRules(false)} />}
+    </main>
+  );
+}

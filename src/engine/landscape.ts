@@ -1,0 +1,90 @@
+import { NEIGHBORS } from './board';
+
+export type Stone = 'wood' | 'leaf' | 'rock' | 'water' | 'field' | 'house';
+export type Kind = 'tree' | 'mountain' | 'water' | 'field' | 'building';
+/** `animal` ist die Kartennummer des angesiedelten Tiers; das Feld ist dann gesperrt. */
+export interface Cell { stack: Stone[]; animal: string | null }
+
+export const STONE_COUNTS: Record<Stone, number> = {
+  water: 28, rock: 28, wood: 28, leaf: 24, field: 24, house: 18,
+};
+
+export function canPlace(cell: Cell, stone: Stone): boolean {
+  if (cell.animal) return false;
+  const s = cell.stack;
+  if (s.length === 0) return true;
+  switch (stone) {
+    case 'water':
+    case 'field': return false;
+    case 'wood': return s.length === 1 && s[0] === 'wood';
+    case 'leaf': return s.length <= 2 && s.every((x) => x === 'wood');
+    case 'rock': return s.length <= 2 && s.every((x) => x === 'rock');
+    case 'house': return s.length === 1 && (s[0] === 'wood' || s[0] === 'rock' || s[0] === 'house');
+  }
+}
+
+/** Fertige Landschaft eines Feldes. Kahle Stämme und einzelne rote Steine zählen noch nicht. */
+export function landscape(cell: Cell): { kind: Kind; height: number } | null {
+  const s = cell.stack;
+  const top = s[s.length - 1];
+  if (top === 'leaf') return { kind: 'tree', height: s.length };
+  if (top === 'rock') return { kind: 'mountain', height: s.length };
+  if (top === 'water') return { kind: 'water', height: 1 };
+  if (top === 'field') return { kind: 'field', height: 1 };
+  if (top === 'house' && s.length === 2) return { kind: 'building', height: 2 };
+  return null;
+}
+
+export const TREE_POINTS = [0, 1, 4, 8];
+export const MOUNTAIN_POINTS = [0, 2, 4, 8];
+export const riverPoints = (n: number) => (n <= 6 ? [0, 0, 2, 5, 8, 11, 15][n] : 15 + 3 * (n - 6));
+export const fieldPoints = (n: number) => (n < 2 ? 0 : n === 2 ? 3 : n === 3 ? 6 : 8);
+export const buildingPoints = (n: number) => (n < 3 ? 0 : n === 3 ? 4 : n === 4 ? 6 : 8);
+
+function groups(cells: Cell[], kind: Kind): number[][] {
+  const member = cells.map((c) => landscape(c)?.kind === kind);
+  const seen = new Set<number>();
+  const out: number[][] = [];
+  member.forEach((m, start) => {
+    if (!m || seen.has(start)) return;
+    const group = [start];
+    seen.add(start);
+    for (const i of group) for (const n of NEIGHBORS[i]) {
+      if (member[n] && !seen.has(n)) { seen.add(n); group.push(n); }
+    }
+    out.push(group);
+  });
+  return out;
+}
+
+/** Länge des längsten Flusses: kürzester Weg zwischen den zwei entferntesten Wasserfeldern. */
+export function longestRiver(cells: Cell[]): number {
+  let best = 0;
+  for (const group of groups(cells, 'water')) for (const start of group) {
+    const dist = new Map([[start, 1]]);
+    for (const [i, d] of dist) {
+      best = Math.max(best, d);
+      for (const n of NEIGHBORS[i]) if (group.includes(n) && !dist.has(n)) dist.set(n, d + 1);
+    }
+  }
+  return best;
+}
+
+export type LandscapeScore = Record<Kind, number>;
+
+export function scoreLandscape(cells: Cell[]): LandscapeScore {
+  const land = cells.map(landscape);
+  const score: LandscapeScore = { tree: 0, mountain: 0, water: riverPoints(longestRiver(cells)), field: 0, building: 0 };
+  land.forEach((l, i) => {
+    if (l?.kind === 'tree') score.tree += TREE_POINTS[l.height];
+    if (l?.kind === 'mountain' && NEIGHBORS[i].some((n) => land[n]?.kind === 'mountain')) {
+      score.mountain += MOUNTAIN_POINTS[l.height];
+    }
+    if (l?.kind === 'building') {
+      const kinds = new Set(NEIGHBORS[i].map((n) => land[n]?.kind).filter(Boolean));
+      score.building += buildingPoints(kinds.size);
+    }
+  });
+  for (const g of groups(cells, 'field')) score.field += fieldPoints(g.length);
+  return score;
+}

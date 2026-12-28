@@ -1,0 +1,44 @@
+import type { Score } from '../engine/game';
+import type { Kind } from '../engine/landscape';
+import { animalImage } from '../scene/cardArt';
+import { KIND_COLOR, KIND_NAME } from './icons';
+import { Modal } from './Modal';
+import { AVATARS } from './tableView';
+
+const RANKS: [number, string, string][] = [
+  [130, 'Inselidyll', 'Eine Insel wie verzaubert.'],
+  [110, 'Urwald', 'Hier will jedes Tier wohnen.'],
+  [85, 'Lichter Hain', 'Ein richtig schöner Lebensraum.'],
+  [60, 'Junger Wald', 'Da wächst etwas heran.'],
+  [0, 'Setzling', 'Ein guter Anfang.'],
+];
+
+interface Props {
+  scores: Score[]; me: number; names?: string[]; best: number; isRecord: boolean;
+  /** Fehlt online für alle, die den Raum nicht eröffnet haben. */
+  onAgain?: () => void; onLook: () => void; onMenu: () => void;
+}
+
+export function Result({ scores, me, names, best, isRecord, onAgain, onLook, onMenu }: Props) {
+  const score = scores[me];
+  const rank = RANKS.findIndex(([min]) => score.total >= min), next = RANKS[rank - 1];
+  const rows = [...(Object.keys(score.land) as Kind[]).map((k) => ({ name: KIND_NAME[k], n: score.land[k], color: KIND_COLOR[k] })),
+    { name: 'Tiere', n: score.animals, color: '#f08a35' }];
+  const max = Math.max(1, ...rows.map((r) => r.n)), top = Math.max(...scores.map((s) => s.total));
+  const winners = names?.filter((_, i) => scores[i].total === top) ?? [];
+  const order = scores.map((s, i) => ({ i, n: s.total })).sort((a, b) => b.n - a.n);
+  const title = !names ? RANKS[rank][1] : score.total === top ? (winners.length > 1 ? 'Geteilter Sieg!' : 'Du hast gewonnen!') : `${winners.join(' und ')} ${winners.length > 1 ? 'gewinnen' : 'gewinnt'}!`;
+  return (
+    <Modal title={title} onClose={onLook}>
+      <div className="result">
+        {names ? <ol className="ranking">{order.map(({ i, n }) => <li key={i} className={i === me ? 'me' : ''}>
+          <b>{order.filter((o) => o.n > n).length + 1}.</b><img src={animalImage(AVATARS[i])} alt="" /><span>{names[i]}</span><strong>{n}</strong></li>)}</ol>
+        : <><p className="result-total"><strong>{score.total}</strong> Punkte</p><p>{RANKS[rank][2]} {next && `Noch ${next[0] - score.total} bis „${next[1]}“.`}</p></>}
+        <p className="result-best">{isRecord ? 'Dein neuer Rekord!' : `Dein Rekord: ${best}`}</p>
+        <ul>{rows.map((r) => <li key={r.name}><span>{r.name}</span><i><em style={{ width: `${(r.n / max) * 100}%`, background: r.color }} /></i><b>{r.n}</b></li>)}</ul>
+        <div className="actions">{onAgain ? <button type="button" className="primary" onClick={onAgain}>Neue Partie</button> : <p>{names?.[0]} kann eine neue Partie starten.</p>}
+          <button type="button" onClick={onLook}>Insel ansehen</button><button type="button" onClick={onMenu}>Hauptmenü</button></div>
+      </div>
+    </Modal>
+  );
+}

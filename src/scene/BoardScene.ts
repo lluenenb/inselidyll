@@ -1,0 +1,398 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { center, HEXES, NEIGHBORS } from '../engine/board';
+import type { Cell, Stone } from '../engine/landscape';
+import { Environment, meadowModel } from './environment';
+import { hitModel, occupiedModel, riverLink, stackHeight, stackModel, stoneModel, tileModel } from './models';
+
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const outBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
+const TAP_DISTANCE = 9;
+const AMBIENT_MS = 33;
+
+/** Von der Bedienung verdeckte Ränder in Pixeln; die Insel sitzt in der freien Fläche. */
+export interface Insets { top: number; right: number; bottom: number }
+
+const RING = new THREE.TorusGeometry(0.42, 0.022, 6, 36).rotateX(-Math.PI / 2);
+const DISC = new THREE.CircleGeometry(0.42, 36).rotateX(-Math.PI / 2);
+const SMOKE = new THREE.SphereGeometry(1, 10, 8);
+
+interface Slot { root: THREE.Group; model: THREE.Group | null; hit: THREE.Mesh; column: THREE.Mesh; ring: THREE.Mesh; figure: THREE.Object3D | null; key: string; stack: Stone[]; animal: string | null; meadow: THREE.Object3D; smoke: THREE.Mesh[] }
+
+/** Zeichnet ein Brett und meldet, welches Feld berührt wird. Im Ruhezustand laufen nur die kleinen Bewegungen der Umgebung. */
+export class BoardScene {
+  onTap: (cell: number) => void = () => {};
+  onHover: (cell: number | null) => void = () => {};
+  /** Ob auf diesem Feld ein gerade gesetzter Stein liegt, den man wegziehen darf. */
+  canGrab: (cell: number) => boolean = () => false;
+  /** Beim Bauen dreht ein Finger auf der Insel nie die Kamera, nur auf dem Meer oder mit zwei Fingern. */
+  building = false;
+  onGrab: (cell: number) => void = () => {};
+  onDrag: (e: PointerEvent) => void = () => {};
+  /** Loslassen; `null` heißt abgebrochen. */
+  onDrop: (e: PointerEvent | null) => void = () => {};
+
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(26, 1, 0.1, 170);
+  private controls: OrbitControls;
+  private slots: Slot[] = [];
+  private ghost: THREE.Group | null = null;
+  private tweens: { start: number; ms: number; step: (t: number) => void }[] = [];
+  private frame = 0;
+  private dirty = true;
+  private last = 0;
+  private env: Environment;
+  private links = new THREE.Group();
+  private insets: Insets = { top: 0, right: 0, bottom: 0 };
+  private placed = false;
+  private time = 0;
+  private timed = false;
+  private ambient = !reduced();
+  private pace = { slow: 0, count: 0, before: 0 };
+  private fitDistance = 0;
+  private down: { x: number; y: number; id: number } | null = null;
+  private grab: { cell: number; pulling: boolean } | null = null;
+  private observer: ResizeObserver;
+
+  constructor(private host: HTMLElement, private spin = false) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    const el = this.renderer.domElement;
+    host.append(el);
+
+    this.renderer.shadowMap.autoUpdate = false;
+    this.env = new Environment(this.scene, host);
+    this.scene.add(this.links);
+    HEXES.forEach((h, i) => this.addSlot(center(h), i));
+
+    this.controls = new OrbitControls(this.camera, el);
+    Object.assign(this.controls, {
+      enablePan: false, enableDamping: !reduced(), dampingFactor: 0.12, minPolarAngle: 0.15, maxPolarAngle: 1.3,
+      autoRotate: spin && !reduced(), autoRotateSpeed: 0.5, enableZoom: !spin,
+    });
+    this.controls.target.set(0, 0.3, 0);
+    this.camera.position.set(0.12, 0.92, 1).multiplyScalar(10);
+    this.controls.addEventListener('change', this.wake);
+    if (spin) el.style.touchAction = 'pan-y';
+
+    // Vor der Kamerasteuerung, damit ein gegriffener Stein nicht die Insel dreht.
+    el.addEventListener('pointerdown', this.pointerDown, true);
+    el.addEventListener('pointermove', this.pointerMove);
+    el.addEventListener('pointerup', this.pointerUp);
+    el.addEventListener('pointerleave', this.pointerLeave);
+    el.addEventListener('pointercancel', this.pointerLeave);
+    this.observer = new ResizeObserver(this.resize);
+    this.observer.observe(host);
+    this.resize();
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.frame);
+    this.observer.disconnect();
+    this.controls.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+  }
+
+  /** `animate` aus, wenn auf eine andere Insel umgeschaltet wird. */
+  setBoard(cells: Cell[], animate = true) {
+    let delay = 0;
+    let changed = false;
+    cells.forEach((cell, i) => {
+      const slot = this.slots[i];
+      const key = cell.stack.join() + cell.animal;
+      if (key === slot.key) return;
+      changed = true;
+      const grew = animate && cell.stack.length === slot.stack.length + 1;
+      const settled = animate && cell.animal && !slot.animal;
+      if (slot.model) slot.root.remove(slot.model);
+      const turn = (i * 2.4) % 6.28;
+      slot.model = cell.animal ? occupiedModel(cell.stack, cell.animal, turn) : stackModel(cell.stack, turn);
+      slot.figure = slot.model.getObjectByName('figure') ?? null;
+      const h = stackHeight(cell.stack);
+      const f = slot.figure;
+      if (settled && f) {
+        const y = f.position.y, size = f.scale.x;
+        this.tween(560, (t) => { f.scale.setScalar(Math.max(0.01, outBack(t) * size)); f.position.y = y + Math.sin(t * Math.PI) * 0.5; });
+      }
+      if (grew) {
+        const top = slot.model.children[cell.stack.length - 1];
+        const y = top.position.y;
+        this.tween(420, (t) => {
+          top.position.y = y + (1 - Math.min(1, t * 1.6)) ** 2 * 1.3;
+          const squash = t > 0.6 ? Math.sin(((t - 0.6) / 0.4) * Math.PI) * 0.14 : 0;
+          top.scale.set(1 + squash, 1 - squash, 1 + squash);
+        }, delay);
+        delay += 45;
+      }
+      slot.root.add(slot.model);
+      slot.meadow.visible = !cell.stack.length;
+      slot.smoke = [];
+      if (cell.stack.length === 2 && cell.stack[1] === 'house' && !cell.animal) {
+        for (let k = 0; k < 3; k++) {
+          const puff = new THREE.Mesh(SMOKE, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }));
+          puff.userData.base = [Math.cos(turn) * 0.14 - Math.sin(turn) * 0.1, h + 0.02, -Math.sin(turn) * 0.14 - Math.cos(turn) * 0.1];
+          slot.model.add(puff);
+          slot.smoke.push(puff);
+        }
+        this.drift(slot, 0);
+      }
+      slot.column.scale.y = h + 0.02;
+      slot.ring.position.y = this.ringHeight(cell.stack);
+      Object.assign(slot, { key, stack: cell.stack, animal: cell.animal });
+    });
+    if (changed) this.linkRivers(cells, animate);
+    this.wake();
+  }
+
+  /** Fortschritt der Partie: 0 ist Morgen, 1 Abend. */
+  setTime(to: number) {
+    if (to === this.time && this.timed) return;
+    const from = this.timed ? this.time : to;
+    this.timed = true;
+    this.time = to;
+    this.tween(from === to ? 1 : 2200, (t) => this.env.setTime(from + (to - from) * t * t * (3 - 2 * t)));
+  }
+
+  setInsets(to: Insets) {
+    const from = this.insets;
+    if (from.top === to.top && from.right === to.right && from.bottom === to.bottom && this.placed) return;
+    const mix = (t: number) => { const e = 1 - (1 - t) ** 3; this.insets = { top: from.top + (to.top - from.top) * e, right: from.right + (to.right - from.right) * e, bottom: from.bottom + (to.bottom - from.bottom) * e }; this.layout(); };
+    if (this.placed) this.tween(320, mix); else mix(1);
+    this.placed = true;
+  }
+
+  private linkRivers(cells: Cell[], animate: boolean) {
+    this.links.clear();
+    cells.forEach((c, i) => NEIGHBORS[i].forEach((n) => {
+      if (n < i || c.stack[0] !== 'water' || cells[n].stack[0] !== 'water') return;
+      const a = this.slots[i].root.position, b = this.slots[n].root.position, link = riverLink();
+      link.position.copy(a).add(b).multiplyScalar(0.5);
+      link.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+      this.links.add(link);
+    }));
+    // Erst fließen lassen, wenn der neue Stein liegt.
+    if (!animate) this.links.visible = true;
+    else this.tween(430, (t) => { this.links.visible = t >= 0.7; });
+  }
+
+  private drift(slot: Slot, time: number) {
+    slot.smoke.forEach((p, k) => {
+      const t = (time * 0.22 + k / 3) % 1, [x, y, z] = p.userData.base as number[];
+      p.position.set(x + t * 0.16, y + t * 0.55, z);
+      p.scale.setScalar(0.045 + t * 0.075);
+      (p.material as THREE.MeshBasicMaterial).opacity = Math.sin(t * Math.PI) * 0.75;
+    });
+  }
+
+  /** `settling` blendet die Ränder besetzter Felder aus, damit nur freie Plätze orange leuchten. */
+  setHighlights(cells: number[], settling: boolean, movable: number[] = []) {
+    const on = new Set(cells), loose = new Set(movable);
+    this.slots.forEach((s, i) => {
+      s.ring.visible = on.has(i) || loose.has(i);
+      s.ring.children[0].visible = on.has(i);
+      (s.ring.material as THREE.MeshBasicMaterial).color.set(settling ? '#ff7a1a' : on.has(i) ? '#ffffff' : '#ffd766');
+      (s.ring.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.color.set(settling ? '#ff9a3d' : '#ffffff');
+      s.ring.scale.setScalar(s.stack.length && s.stack[0] !== 'water' && s.stack[0] !== 'field' ? 1.12 : 1);
+      const taken = s.model?.getObjectByName('taken');
+      if (taken) taken.visible = !settling;
+    });
+    this.wake();
+  }
+
+  /** Durchscheinende Vorschau eines Steins. */
+  setGhost(cell: number | null, stone: Stone | null) {
+    this.ghost?.removeFromParent();
+    this.ghost = null;
+    if (cell !== null && stone) {
+      const slot = this.slots[cell];
+      this.ghost = stoneModel(stone, slot.stack.length, true);
+      this.ghost.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.material = (o.material as THREE.Material).clone();
+        Object.assign(o.material, { transparent: true, opacity: 0.68 });
+        o.castShadow = false;
+      });
+      this.ghost.position.y = stackHeight(slot.stack) + 0.05;
+      slot.root.add(this.ghost);
+    }
+    this.wake();
+  }
+
+  /** Feld unter einem Bildschirmpunkt. */
+  pick(clientX: number, clientY: number): number | null {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2), this.camera);
+    const hits = ray.intersectObjects(this.slots.flatMap((s) => [s.hit, s.column]))
+      .map((h) => this.slots.findIndex((s) => s.hit === h.object || s.column === h.object));
+    // Hohe Stapel verdecken Felder dahinter: erlaubte Ziele haben Vorrang.
+    return hits.find((i) => this.slots[i].ring.visible) ?? hits[0] ?? null;
+  }
+
+  /** Bildschirmpunkt eines Feldes, auf Wunsch über dessen Stapel. */
+  project(cell: number, above = false) {
+    const s = this.slots[cell];
+    const v = s.root.position.clone().setY(above ? stackHeight(s.stack) + 0.7 : 0).project(this.camera);
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+  }
+
+  private ringHeight = (s: Stone[]) => (s.length ? (s[0] === 'water' || s[0] === 'field' ? 0.13 : 0.03) : 0.015);
+
+  private addSlot({ x, z }: { x: number; z: number }, i: number) {
+    const root = new THREE.Group();
+    root.position.set(x, 0, z);
+    const hit = hitModel();
+    hit.scale.y = 0.12;
+    const column = hitModel();
+    column.scale.set(0.6, 0.02, 0.6);
+    const ring = new THREE.Mesh(RING, new THREE.MeshBasicMaterial());
+    ring.add(new THREE.Mesh(DISC, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false })));
+    const meadow = meadowModel(i);
+    ring.position.y = 0.015;
+    ring.visible = false;
+    root.add(tileModel(i), meadow, hit, column, ring);
+    this.scene.add(root);
+    this.slots.push({ root, model: null, hit, column, ring, figure: null, key: 'null', stack: [], animal: null, meadow, smoke: [] });
+  }
+
+  private tween(ms: number, step: (t: number) => void, delay = 0) {
+    if (reduced()) return step(1);
+    step(0);
+    this.tweens.push({ start: performance.now() + delay, ms, step });
+    this.wake();
+  }
+
+  private wake = () => { this.dirty = true; if (!this.frame) this.frame = requestAnimationFrame(this.render); };
+
+  private render = (now: number) => {
+    this.frame = 0;
+    this.measure(now);
+    if (this.dirty || now - this.last >= AMBIENT_MS) {
+      const busy = this.dirty;
+      this.dirty = false;
+      this.last = now;
+      this.tweens = this.tweens.filter((w) => {
+        const t = Math.min(1, Math.max(0, (now - w.start) / w.ms));
+        w.step(t);
+        return t < 1;
+      });
+      const moving = this.controls.update();
+      // Tiere schauen immer zur Kamera, damit man sie aus jeder Richtung erkennt.
+      const facing = this.controls.getAzimuthalAngle();
+      for (const s of this.slots) if (s.figure) s.figure.rotation.y = facing;
+      if (this.ambient) {
+        this.env.tick(now / 1000);
+        for (const s of this.slots) if (s.smoke.length) this.drift(s, now / 1000);
+      }
+      this.env.setDistance(this.camera.position.distanceTo(this.controls.target));
+      this.renderer.shadowMap.needsUpdate = busy || moving;
+      this.renderer.render(this.scene, this.camera);
+      if (this.tweens.length || (moving && !this.controls.autoRotate)) this.dirty = true;
+    }
+    if (!this.frame && (this.dirty || this.ambient || this.controls.autoRotate)) this.frame = requestAnimationFrame(this.render);
+  };
+
+  /** Auf langsamen Geräten erst die Auflösung, dann die Umgebungsbewegung verringern. */
+  private measure(now: number) {
+    const p = this.pace, ms = now - p.before;
+    p.before = now;
+    if (ms > 1000) return;
+    p.count++;
+    if (ms > 42) p.slow++;
+    if (p.count < 60) return;
+    if (p.slow > 36) {
+      if (this.renderer.getPixelRatio() > 1.25) { this.renderer.setPixelRatio(1.25); this.resize(); }
+      else { this.ambient = false; this.controls.autoRotate = false; }
+    }
+    p.count = p.slow = 0;
+  }
+
+  private resize = () => {
+    const { clientWidth: w, clientHeight: h } = this.host;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h);
+    this.layout();
+  };
+
+  private layout() {
+    const { clientWidth: w, clientHeight: h } = this.host, { top, right, bottom } = this.insets;
+    if (!w || !h) return;
+    const freeW = Math.max(120, w - right), freeH = Math.max(120, h - top - bottom);
+    this.camera.aspect = w / h;
+    this.camera.setViewOffset(w, h, w / 2 - freeW / 2, h / 2 - (top + freeH / 2), w, h);
+    const tan = Math.tan((this.camera.fov * Math.PI) / 360);
+    const fit = Math.max(((right ? 3.4 : 2.75) / tan) * (h / freeH), ((this.spin ? 3.9 : 3.3) / (tan * this.camera.aspect)) * (w / freeW));
+    const zoom = this.fitDistance ? this.camera.position.distanceTo(this.controls.target) / this.fitDistance : 1;
+    this.fitDistance = fit;
+    this.controls.minDistance = fit * 0.45;
+    this.controls.maxDistance = fit * 1.25;
+    this.camera.position.sub(this.controls.target).setLength(fit * zoom).add(this.controls.target);
+    this.controls.update();
+    this.wake();
+  }
+
+  /** Stein unter dem Finger; bei Berührung zählt auch knapp daneben. */
+  private grabbable(e: PointerEvent, cell: number | null): number | null {
+    if (cell !== null && this.canGrab(cell)) return cell;
+    if (e.pointerType === 'mouse') return null;
+    let best: number | null = null, near = 32;
+    this.slots.forEach((_, i) => {
+      if (!this.canGrab(i)) return;
+      const p = this.project(i), d = Math.hypot(p.x - e.clientX, p.y - e.clientY);
+      if (d < near) { near = d; best = i; }
+    });
+    return best;
+  }
+
+  private pointerDown = (e: PointerEvent) => {
+    // Ein zweiter Finger bedeutet Zoomen, kein Setzen.
+    if (this.grab) { e.stopImmediatePropagation(); return; }
+    const cell = this.down ? null : this.pick(e.clientX, e.clientY);
+    const held = this.down ? null : this.grabbable(e, cell);
+    const turn = !this.building || cell === null;
+    this.controls.touches.ONE = turn ? THREE.TOUCH.ROTATE : null;
+    this.controls.mouseButtons.LEFT = turn ? THREE.MOUSE.ROTATE : null;
+    if (held !== null) {
+      this.grab = { cell: held, pulling: false };
+      this.controls.enabled = false;
+      this.renderer.domElement.setPointerCapture(e.pointerId);
+    }
+    this.down = this.down ? null : { x: e.clientX, y: e.clientY, id: e.pointerId };
+    this.onHover(this.down && held === null ? cell : null);
+  };
+  private pointerMove = (e: PointerEvent) => {
+    if (this.grab?.pulling) { this.onDrag(e); return; }
+    if (this.grab && this.down && Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > TAP_DISTANCE) {
+      this.down = null;
+      this.grab.pulling = true;
+      this.onGrab(this.grab.cell);
+      this.onDrag(e);
+      return;
+    }
+    if (this.down && Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > TAP_DISTANCE) { this.down = null; this.onHover(null); }
+    else if (!this.down && e.pointerType === 'mouse' && !e.buttons) this.onHover(this.pick(e.clientX, e.clientY));
+  };
+  private release(e: PointerEvent | null) {
+    const pulling = this.grab?.pulling;
+    this.grab = null;
+    this.controls.enabled = true;
+    if (pulling) this.onDrop(e);
+    return pulling;
+  }
+  private pointerUp = (e: PointerEvent) => {
+    if (this.release(e)) return;
+    const tap = this.down?.id === e.pointerId;
+    this.down = null;
+    const cell = tap ? this.pick(e.clientX, e.clientY) : null;
+    if (e.pointerType !== 'mouse') this.onHover(null);
+    if (cell !== null) this.onTap(cell);
+  };
+  private pointerLeave = (e: PointerEvent) => { if (this.grab?.pulling && e.type === 'pointerleave') return; this.release(null); this.down = null; this.onHover(null); };
+}
