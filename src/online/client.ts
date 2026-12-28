@@ -17,6 +17,9 @@ export const rememberRoom = (code: string) => write(ROOM, code);
 export const lastName = () => read(NAME);
 export const rememberName = (name: string) => write(NAME, name);
 
+/** Der Server ist erreichbar, lehnt aber ab. Der Text geht so an die Spielenden. */
+class ServerError extends Error {}
+
 let client: SupabaseClient | null = null;
 let uid = '';
 async function connect(): Promise<SupabaseClient> {
@@ -25,7 +28,9 @@ async function connect(): Promise<SupabaseClient> {
   let user = data.session?.user;
   if (!user) {
     const signed = await client.auth.signInAnonymously();
-    if (signed.error || !signed.data.user) throw new Error('Keine Verbindung zum Spielserver.');
+    if (signed.error?.code === 'anonymous_provider_disabled') throw new ServerError('Der Spielserver lässt noch niemanden ohne Konto mitspielen. Das muss in Supabase eingeschaltet werden.');
+    if (signed.error?.status === 429) throw new ServerError('Gerade kommen zu viele neue Personen dazu. Versuche es später noch einmal.');
+    if (signed.error || !signed.data.user) throw new Error('Anmeldung fehlgeschlagen');
     user = signed.data.user;
   }
   uid = user.id;
@@ -48,7 +53,10 @@ export async function send(req: Request): Promise<RoomView> {
       if (error) throw error;
       reply = data;
     }
-  } catch { throw new Error('Keine Verbindung zum Spielserver. Prüfe dein Internet.'); }
+  } catch (e) {
+    if (e instanceof ServerError) throw e;
+    throw new Error(navigator.onLine ? 'Der Spielserver antwortet gerade nicht. Versuche es gleich noch einmal.' : 'Du bist gerade offline.');
+  }
   if ('error' in reply) throw new Error(reply.error);
   return reply;
 }
