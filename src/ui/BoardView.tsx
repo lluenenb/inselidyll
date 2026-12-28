@@ -1,8 +1,10 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { Cell, Stone } from '../engine/landscape';
 import { BoardScene, type Insets } from '../scene/BoardScene';
+import { hasWebGL } from '../scene/webgl';
+import { FlatBoard } from './FlatBoard';
 
-interface Props {
+export interface Props {
   cells: Cell[];
   /** Wessen Insel gezeigt wird; beim Umschalten fallen keine Steine vom Himmel. */
   island?: number;
@@ -24,7 +26,7 @@ interface Props {
   sceneRef?: RefObject<BoardScene | null>;
 }
 
-export function BoardView({ cells, island = 0, time, insets, highlights, settling = false, ghost, spin, onTap, onHover, movable, loose, building = false, grab, sceneRef }: Props) {
+function SceneBoard({ cells, island = 0, time, insets, highlights, settling = false, ghost, spin, onTap, onHover, movable, loose, building = false, grab, sceneRef }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<BoardScene | null>(null);
 
@@ -52,3 +54,6 @@ export function BoardView({ cells, island = 0, time, insets, highlights, settlin
 
   return <div className="board" ref={host} />;
 }
+
+/** Ohne 3D-Grafik (alte Geräte, gesperrtes WebGL) bleibt das Spiel mit einer flachen Karte spielbar. */
+export const BoardView = hasWebGL ? SceneBoard : FlatBoard;

@@ -176,3 +176,12 @@ dialog::backdrop { background: #2f423866; }
 @media (max-width: 380px) { .display .stone { width: 25px; height: 25px; } }
 /* Niedrige Bildschirme: eigene Tiere ohne Namen, damit mehr Insel bleibt */
 @media (max-height: 700px) { .mine .animal { width: 58px; } .mine .animal img { max-height: 66px; } .mine .animal span { display: none; } .market .animal img { max-height: 84px; } }
+
+.board.flat { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.board.flat p { margin: 0 24px 8px; text-align: center; font-size: 14px; }
+.board.flat svg { width: 100%; max-width: 520px; min-height: 0; flex: 0 1 auto; }
+.board.flat g { cursor: pointer; }
+.board.flat polygon { fill: #a9c98f; stroke: #fff; stroke-width: 0.03; }
+.board.flat polygon.target { fill: #e3f0c4; stroke: #3f7a50; stroke-width: 0.06; }
+.board.flat .lives { fill: #fff; stroke: #333; stroke-width: 0.03; }
+.stone.plain { border-radius: 50%; }

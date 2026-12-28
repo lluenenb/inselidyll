@@ -1,3 +1,4 @@
+import { hasWebGL } from './webgl';
 import * as THREE from 'three';
 import { animal, type AnimalCard, type PatternCell } from '../engine/animals';
 import { center } from '../engine/board';
@@ -69,11 +70,14 @@ function render(renderer: THREE.WebGLRenderer, model: THREE.Object3D, w: number,
   return renderer.domElement.toDataURL('image/webp', 0.9);
 }
 
+/** Ohne 3D-Grafik: ein leeres Bild, die Namen stehen im Text daneben. */
+const PLAIN = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 let renderer: THREE.WebGLRenderer | null = null;
 const images = new Map<string, string>();
 
 /** Jedes Bild entsteht beim ersten Gebrauch aus denselben 3D-Modellen wie die Insel. */
 function picture(key: string, model: () => THREE.Object3D, w: number, h: number, view?: THREE.Vector3): string {
+  if (!hasWebGL) return PLAIN;
   let src = images.get(key);
   if (!src) {
     if (!renderer) {

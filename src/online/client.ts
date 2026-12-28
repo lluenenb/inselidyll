@@ -7,7 +7,9 @@ const key = import.meta.env.VITE_SUPABASE_KEY as string | undefined;
 const local = import.meta.env.VITE_LOCAL_SERVER as string | undefined;
 export const onlineReady = !!((url && key) || local);
 
-const ROOM = 'hexenhain.raum.v1', NAME = 'hexenhain.name.v1';
+/** Mit ?platz=2 in der Adresse ist derselbe Browser eine zweite Person. Gedacht zum Ausprobieren in zwei Tabs. */
+const seat = new URLSearchParams(location.search).get('platz')?.replace(/\W/g, '') ?? '';
+const ROOM = `hexenhain.raum.v1${seat}`, NAME = `hexenhain.name.v1${seat}`;
 const read = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
 const write = (k: string, v: string) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* ohne Speicher spielbar */ } };
 export const lastRoom = () => read(ROOM);
@@ -18,7 +20,7 @@ export const rememberName = (name: string) => write(NAME, name);
 let client: SupabaseClient | null = null;
 let uid = '';
 async function connect(): Promise<SupabaseClient> {
-  client ??= createClient(url!, key!);
+  client ??= createClient(url!, key!, seat ? { auth: { storageKey: `inselidyll-platz-${seat}` } } : undefined);
   const { data } = await client.auth.getSession();
   let user = data.session?.user;
   if (!user) {

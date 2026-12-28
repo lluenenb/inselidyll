@@ -1,4 +1,5 @@
 import type { Kind, Stone } from '../engine/landscape';
+import { hasWebGL } from '../scene/webgl';
 import { stoneImage } from '../scene/cardArt';
 
 export const STONE_NAME: Record<Stone, string> = { wood: 'Stamm', leaf: 'Krone', rock: 'Berg', water: 'Wasser', field: 'Blumen', house: 'Gebäude' };
@@ -6,7 +7,8 @@ export const KIND_NAME: Record<Kind, string> = { tree: 'Bäume', mountain: 'Berg
 export const KIND_STONE: Record<Kind, Stone> = { tree: 'leaf', mountain: 'rock', water: 'water', field: 'field', building: 'house' };
 export const KIND_COLOR: Record<Kind, string> = { tree: '#7dbd5e', mountain: '#a7abb9', water: '#79c0e4', field: '#f3c623', building: '#de7062' };
 
-export const StoneArt = ({ stone }: { stone: Stone }) => <img className="stone" src={stoneImage(stone)} alt={STONE_NAME[stone]} draggable={false} />;
+export const STONE_COLOR: Record<Stone, string> = { wood: '#8a6244', leaf: '#6fa05c', rock: '#9a9ca0', water: '#5fa9c8', field: '#e9c443', house: '#c9684f' };
+export const StoneArt = ({ stone }: { stone: Stone }) => !hasWebGL ? <span className="stone plain" role="img" aria-label={STONE_NAME[stone]} style={{ background: STONE_COLOR[stone] }} /> : <img className="stone" src={stoneImage(stone)} alt={STONE_NAME[stone]} draggable={false} />;
 
 const icon = (d: string) => () => <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 export const MenuIcon = icon('M5 7h14M5 12h14M5 17h14');
