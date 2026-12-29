@@ -17,7 +17,7 @@ import { Finale } from './Finale';
 import { Result } from './Result';
 import { Points } from './Points';
 import { Rules } from './Rules';
-import { playPlace, playSettle, setEvening } from './sound';
+import { playCard, playLift, playPlace, playSettle, playTurn, setEvening } from './sound';
 import { loadBest, saveBest, saveSession, type Session } from './storage';
 import type { Table } from './tableView';
 import { whyNot } from './why';
@@ -102,7 +102,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const near = !tutorial && !base.ending && !game.over && Math.min(...base.players.map(freeCells)) <= END_AT_FREE_CELLS + 3;
   useEffect(() => {
     if (!myTake) return;
-    if (table) { setWatching(null); say(near ? 'Du bist dran! Das könnte die letzte Runde sein.' : 'Du bist dran!'); playSettle(); }
+    if (table) { setWatching(null); say(near ? 'Du bist dran! Das könnte die letzte Runde sein.' : 'Du bist dran!'); playTurn(); }
     else if (near) say('Das könnte dein letzter Zug sein.');
   }, [myTake, table !== undefined]);
   // Sobald das Ende feststeht, sagt das Spiel es allen an. Danach bleibt ein kleiner Hinweis stehen.
@@ -112,7 +112,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   useEffect(() => {
     setBanner(ending);
     if (!ending) return;
-    playSettle();
+    playTurn();
     const t = setTimeout(() => setBanner(''), 2600);
     return () => clearTimeout(t);
   }, [ending]);
@@ -162,6 +162,16 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     return () => o.disconnect();
   }, []);
 
+  // Beim Zuschauen hört man leise mit, was gesetzt wird.
+  const placed = shown.cells.reduce((n, c) => n + c.stack.length, 0), settled = shown.cards.reduce((n, c) => n + c.placed, 0);
+  const heard = useRef({ watching, placed, settled });
+  useEffect(() => {
+    const old = heard.current;
+    heard.current = { watching, placed, settled };
+    if (watching === null || old.watching !== watching || finale) return;
+    if (settled > old.settled) playSettle(); else if (placed > old.placed) playPlace(0.4);
+  }, [watching, placed, settled]);
+
   const free = freeCells(shown);
   const time = game.over ? 1 : 1 - Math.max(0, free - END_AT_FREE_CELLS) / (shown.cells.length - END_AT_FREE_CELLS);
   useEffect(() => setEvening(time), [time]);
@@ -174,6 +184,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   function act(a: Action): boolean {
     if (busy) return false;
     if (!allowed(a)) { say('Im Tutorial geht es gerade mit dem beschriebenen Schritt weiter.'); return false; }
+    if (a.type === 'take' && (table || a.card)) playCard();
     const clear = () => { setSettling(null); setReading(null); setHover(null); setWarned(false); };
     if (table && a.type === 'take') { void online(table.take(a.display, a.card), () => { clear(); setDisplay(null); setMarket(null); setHand(0); }); return true; }
     const next = apply(game, who, a);
@@ -192,7 +203,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     return true;
   }
 
-  const undo = () => { setActions(actions.slice(0, -1)); setSettling(null); setReading(null); setHand(0); setHover(null); setToast(null); setWarned(false); };
+  const undo = () => { playLift(); setActions(actions.slice(0, -1)); setSettling(null); setReading(null); setHand(0); setHover(null); setToast(null); setWarned(false); };
 
   const stone = me.hand[handIndex];
   const spots = useMemo(() => Object.fromEntries(me.cards.filter((c) => me.building && !isComplete(c)).map((c) => [c.id, habitats(me.cells, animal(c.id))])), [me]);
@@ -217,6 +228,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const lift = (cell: number): boolean => {
     const r = revisable ? lifts.get(cell) : undefined;
     if (!r) return false;
+    playLift();
     setActions(r.actions);
     if (r.hand >= 0) setHand(r.hand);
     setReading(null); setBubble(null); setToast(null); setWarned(false);
@@ -341,11 +353,11 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     if (large) {
       if (!myTake) setBig(id);
       else if (!canAdopt(me, id)) say(full ? 'Du hast schon vier offene Tiere.' : 'Dieses Tier hast du schon.');
-      else setMarket(market === id ? null : id);
+      else { if (market !== id) playCard(); setMarket(market === id ? null : id); }
       return;
     }
     if (!myTake || !canAdopt(me, id)) { setReading(reading === id ? null : id); return; }
-    setReading(null); setMarket(market === id ? null : id);
+    setReading(null); if (market !== id) playCard(); setMarket(market === id ? null : id);
   };
   // Auf wen wird gewartet? Am Rundenanfang müssen manchmal erst andere fertig bauen.
   const waitingFor = active;

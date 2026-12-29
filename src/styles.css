@@ -289,8 +289,8 @@ html[data-size=riesig] .popup { grid-template-columns: 1fr; padding: 10px 14px; 
 /* Zusatzpakete */
 .pack { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 10px; padding: 5px 14px 5px 9px; text-align: left; font-size: 14px; line-height: 1.2; font-weight: 500; }
 .pack img { width: 46px; height: 42px; object-fit: contain; } .pack b { display: block; font: 600 17px var(--display); }
-.pack i { width: 46px; height: 27px; border-radius: 14px; background: #d8cfb8; position: relative; transition: background .15s; } .pack i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; transition: transform .15s; }
-.pack.on { border-color: var(--green); background: #fff; } .pack.on i { background: var(--green); } .pack.on i::after { transform: translateX(19px); }
+.pack i, .switch i { width: 46px; height: 27px; border-radius: 14px; background: #d8cfb8; position: relative; transition: background .15s; } .pack i::after, .switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.pack.on { border-color: var(--green); background: #fff; } .pack.on i, .switch.on i { background: var(--green); } .pack.on i::after, .switch.on i::after { transform: translateX(19px); }
 html[data-size=riesig] .pack span { font-size: 12.5px; } html[data-size=riesig] .pack b { font-size: 15px; } html[data-size=riesig] .pack { grid-template-columns: 38px 1fr auto; gap: 7px; }
 
 /* Auswahl in den großen Stufen: Reiter, große Steine, große Tierkarten */
@@ -315,3 +315,4 @@ html[data-size=riesig] .mine .animal { flex-basis: 80px; } html[data-size=riesig
 html:not([data-size=normal]) .follow { min-height: 44px; } html:not([data-size=normal]) .follow .round { width: 40px; height: 40px; min-height: 40px; } html:not([data-size=normal]) .follow p { font-size: 15px; line-height: 1.2; } html[data-size=riesig] .follow { gap: 5px; } html[data-size=riesig] .follow .stone { width: 36px; }
 .menu-nav h2 { font: 600 22px/1.2 var(--display); text-align: center; }
 html[data-size=riesig] .menu-nav h2 { font-size: 18px; } html[data-size=riesig] .menu-nav p { font-size: 13px; line-height: 1.2; } html[data-size=riesig] .menu-nav { gap: 7px; }
+.switches { display: grid; gap: 8px; } .switch { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 6px 18px; font-size: 17px; }
