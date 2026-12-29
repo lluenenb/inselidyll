@@ -74,6 +74,8 @@ const RETIRED: AnimalCard[] = [
   { id: 'lynx', name: 'Luchs', habitat: '**Berg 2** mit **Berg 1** und **Baum 1**, alle drei berühren sich', pattern: [at(0, 0, 'mountain', 2), at(1, 0, 'mountain', 1), at(0, 1, 'tree', 1)], points: [7, 15, 24] },
 ];
 const KNOWN = [...ANIMALS, ...RETIRED];
+/** Alle Tiere mit einer Figur, auch frühere. */
+export const FIGURES = KNOWN.map((a) => a.id);
 
 const byId = new Map(KNOWN.map((a) => [a.id, a]));
 export const animal = (id: string): AnimalCard => {

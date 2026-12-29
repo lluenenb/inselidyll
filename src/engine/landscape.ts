@@ -57,14 +57,24 @@ function groups(cells: Cell[], kind: Kind): number[][] {
   return out;
 }
 
-/** Größe der größten zusammenhängenden Wasserfläche. */
-export const largestWater = (cells: Cell[]) => Math.max(0, ...groups(cells, 'water').map((g) => g.length));
+/** Länge des längsten Flusses: kürzester Weg zwischen den zwei entferntesten Wasserfeldern. */
+export function longestRiver(cells: Cell[]): number {
+  let best = 0;
+  for (const group of groups(cells, 'water')) for (const start of group) {
+    const dist = new Map([[start, 1]]);
+    for (const [i, d] of dist) {
+      best = Math.max(best, d);
+      for (const n of NEIGHBORS[i]) if (group.includes(n) && !dist.has(n)) dist.set(n, d + 1);
+    }
+  }
+  return best;
+}
 
 export type LandscapeScore = Record<Kind, number>;
 
 export function scoreLandscape(cells: Cell[]): LandscapeScore {
   const land = cells.map(landscape);
-  const score: LandscapeScore = { tree: 0, mountain: 0, water: riverPoints(largestWater(cells)), field: 0, building: 0 };
+  const score: LandscapeScore = { tree: 0, mountain: 0, water: riverPoints(longestRiver(cells)), field: 0, building: 0 };
   land.forEach((l, i) => {
     if (l?.kind === 'tree') score.tree += TREE_POINTS[l.height];
     if (l?.kind === 'mountain' && NEIGHBORS[i].some((n) => land[n]?.kind === 'mountain')) {

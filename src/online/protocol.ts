@@ -1,3 +1,4 @@
+import { FIGURES } from '../engine/animals';
 import type { Action, Game, Mode } from '../engine/game';
 
 export type Status = 'lobby' | 'playing' | 'over';
@@ -7,6 +8,8 @@ export interface RoomView {
   version: number;
   status: Status;
   names: string[];
+  /** Gewähltes Tier je Person; in älteren Räumen leer. */
+  looks: string[];
   game: Game | null;
   /** Eigener Platz, 0 ist die Person, die den Raum eröffnet hat. */
   me: number;
@@ -14,8 +17,9 @@ export interface RoomView {
   changed: number;
 }
 export type Request =
-  | { type: 'create'; name: string }
-  | { type: 'join'; code: string; name: string }
+  | { type: 'create'; name: string; look?: string }
+  | { type: 'join'; code: string; name: string; look?: string }
+  | { type: 'look'; code: string; look: string }
   | { type: 'get' | 'again' | 'nudge'; code: string }
   | { type: 'start'; code: string; mode: Mode }
   /** Zwischenstand beim Bauen, damit die anderen live zusehen. */
@@ -25,6 +29,11 @@ export type Request =
   | { type: 'finish'; code: string; actions: Action[] };
 
 export const MAX_PLAYERS = 5;
+export const LOOKS = FIGURES;
+const STANDARD = ['frog', 'squirrel', 'raccoon', 'hare', 'kingfisher'];
+export const looksOf = (r: { names: string[]; looks?: string[] }) => r.names.map((_, i) => r.looks?.[i] ?? STANDARD[i]);
+/** Das Wunschtier, wenn es noch frei ist, sonst ein anderes freies. */
+export const freeLook = (wish: unknown, taken: string[]) => [wish, ...STANDARD, ...LOOKS].find((l): l is string => LOOKS.includes(l as string) && !taken.includes(l as string))!;
 /** Nach dieser Pause darf die Gruppe einen Zug vom Computer spielen lassen. */
 export const NUDGE_MS = 120_000;
 export const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

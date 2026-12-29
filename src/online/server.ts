@@ -1,8 +1,8 @@
 import { apply, canTake, newGame, type Action, type Game } from '../engine/game';
 import { botFinish, botTurn } from '../engine/bot';
-import { cleanCode, CODE_LENGTH, CODE_LETTERS, MAX_PLAYERS, NUDGE_MS, type Request, type RoomView, type Status } from './protocol';
+import { cleanCode, CODE_LENGTH, CODE_LETTERS, freeLook, looksOf, LOOKS, MAX_PLAYERS, NUDGE_MS, type Request, type RoomView, type Status } from './protocol';
 
-export interface Room { code: string; version: number; status: Status; names: string[]; members: string[]; game: Game | null; changed: number }
+export interface Room { code: string; version: number; status: Status; names: string[]; looks: string[]; members: string[]; game: Game | null; changed: number }
 export interface Store {
   load(code: string): Promise<Room | null>;
   /** false, wenn der Code schon vergeben ist. */
@@ -19,7 +19,7 @@ const fail = (message: string): never => { throw new PlayError(message); };
 /** Entfernt alles Verdeckte. */
 export const publicGame = (g: Game | null): Game | null => g && { ...g, bag: [], deck: [] };
 const view = (r: Room, uid: string): RoomView => ({
-  code: r.code, version: r.version, status: r.status, names: r.names, game: publicGame(r.game), me: r.members.indexOf(uid), changed: r.changed,
+  code: r.code, version: r.version, status: r.status, names: r.names, looks: looksOf(r), game: publicGame(r.game), me: r.members.indexOf(uid), changed: r.changed,
 });
 
 const randomInt = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
@@ -32,9 +32,17 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
     if (me >= 0) return r;
     if (r.status !== 'lobby') fail('Diese Partie läuft schon.');
     if (r.members.length >= MAX_PLAYERS) fail('Der Raum ist voll.');
-    return { ...r, names: [...r.names, cleanName(req.name)], members: [...r.members, uid] };
+    return { ...r, names: [...r.names, cleanName(req.name)], looks: [...looksOf(r), freeLook(req.look, looksOf(r))], members: [...r.members, uid] };
   }
   if (me < 0) fail('Du gehörst nicht zu diesem Raum.');
+  if (req.type === 'look') {
+    if (r.status !== 'lobby') fail('Dein Tier kannst du nur vor dem Start ändern.');
+    const looks = looksOf(r);
+    if (!LOOKS.includes(req.look)) fail('Dieses Tier gibt es nicht.');
+    if (looks.some((l, i) => i !== me && l === req.look)) fail('Dieses Tier hat schon jemand.');
+    looks[me] = req.look;
+    return { ...r, looks };
+  }
   if (req.type === 'start' || req.type === 'again') {
     if (me !== 0) fail('Starten kann nur, wer den Raum eröffnet hat.');
     if (r.status === 'playing') fail('Die Partie läuft schon.');
@@ -71,7 +79,7 @@ export async function handle(store: Store, uid: string, req: Request, now = Date
     if (await store.recentRooms(uid) >= 10) fail('Du hast gerade sehr viele Räume eröffnet. Versuch es später wieder.');
     for (let i = 0; i < 5; i++) {
       const code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
-      const room: Room = { code, version: 1, status: 'lobby', names: [name], members: [uid], game: null, changed: now };
+      const room: Room = { code, version: 1, status: 'lobby', names: [name], looks: [freeLook(req.look, [])], members: [uid], game: null, changed: now };
       if (await store.insert(room)) return view(room, uid);
     }
     return fail('Der Raum konnte nicht eröffnet werden. Versuch es noch einmal.');

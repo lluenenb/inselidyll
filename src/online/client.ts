@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Request, RoomView } from './protocol';
+import { looksOf, type Request, type RoomView } from './protocol';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_KEY as string | undefined;
@@ -15,6 +15,9 @@ const write = (k: string, v: string) => { try { v ? localStorage.setItem(k, v) :
 export const lastRoom = () => read(ROOM);
 export const rememberRoom = (code: string) => write(ROOM, code);
 export const lastName = () => read(NAME);
+const LOOK = `inselidyll.tier.v1${seat}`;
+export const lastLook = () => read(LOOK);
+export const rememberLook = (id: string) => write(LOOK, id);
 export const rememberName = (name: string) => write(NAME, name);
 
 /** Der Server ist erreichbar, lehnt aber ab. Der Text geht so an die Spielenden. */
@@ -71,7 +74,7 @@ export function follow(code: string, onView: (v: RoomView) => void): () => void 
   if (!local) void connect().then((c) => {
     if (stopped) return;
     const channel = c.channel(`raum-${code}`).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `code=eq.${code}` }, ({ new: r }) => {
-      if (Array.isArray(r.members)) onView({ code, version: r.version, status: r.status, names: r.names, game: r.game, me: r.members.indexOf(uid), changed: Date.parse(r.changed) });
+      if (Array.isArray(r.members)) onView({ code, version: r.version, status: r.status, names: r.names, looks: looksOf(r as { names: string[]; looks?: string[] }), game: r.game, me: r.members.indexOf(uid), changed: Date.parse(r.changed) });
       else refresh();
     }).subscribe((status) => { if (status === 'SUBSCRIBED') refresh(); });
     leave = () => void c.removeChannel(channel);

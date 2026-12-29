@@ -185,3 +185,12 @@ dialog::backdrop { background: #2f423866; }
 .board.flat polygon.target { fill: #e3f0c4; stroke: #3f7a50; stroke-width: 0.06; }
 .board.flat .lives { fill: #fff; stroke: #333; stroke-width: 0.03; }
 .stone.plain { border-radius: 50%; }
+
+.look { display: flex; align-items: center; gap: 14px; text-align: left; padding: 6px 16px 6px 8px; background: var(--tint); border-color: transparent; }
+.look img { width: 72px; height: 72px; } .look span { display: grid; font-size: 15px; font-weight: 600; } .look b { font: 600 21px var(--display); }
+.people li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people li button { min-height: 44px; padding: 4px 13px; font-size: 14px; }
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.looks button { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 2px 8px; min-width: 0; font-size: 13px; line-height: 1.15; hyphens: auto; background: var(--tint); border-color: transparent; }
+.looks button.selected { border-color: var(--green); background: #fff; } .looks button:disabled { opacity: 0.35; }
+.looks img, .looks i { width: 62px; height: 62px; }

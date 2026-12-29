@@ -9,7 +9,7 @@ const M = {
   leafA: mat('#7dbd5e', false), leafB: mat('#93cb70', false), blossom: mat('#fff4f6', false), rock: mat('#a7abb9'), rockDark: mat('#9397a8'), snow: mat('#ffffff'),
   water: mat('#79c0e4'), foam: mat('#d3effb', false), lily: mat('#8cc47a'),
   field: mat('#cfd65c'), petal: mat('#ffd22e', false), heart: mat('#e8871e', false), stem: mat('#7fae48'), wall: mat('#fff0e0'), roof: mat('#de7062'), door: mat('#8a5a45'),
-  plinth: mat('#e8a79b'),
+  plinth: mat('#e8a79b'), slab: mat('#d97f70'),
 };
 
 /** Sechseck mit weicher Kante, Oberkante bei y = height. */
@@ -70,12 +70,14 @@ const G = {
   roof: merge(new THREE.ExtrudeGeometry(roofShape, { depth: 0.5, bevelEnabled: false }).translate(0, 0.23, -0.25),
     new THREE.BoxGeometry(0.07, 0.16, 0.07).translate(0.14, 0.4, -0.1)),
   door: merge(new THREE.BoxGeometry(0.1, 0.15, 0.02).translate(0.08, 0.075, 0.205), new THREE.BoxGeometry(0.09, 0.08, 0.02).translate(-0.1, 0.13, 0.205)),
-  plinth: hexPrism(0.42, 0.06, 0.02),
+  plinth: hexPrism(0.42, 0.06, 0.02), slab: hexPrism(0.47, 0.17, 0.035),
   hit: new THREE.CylinderGeometry(0.56, 0.56, 1, 6).translate(0, 0.5, 0),
 };
 
 const HEIGHT: Record<Stone, number> = { wood: 0.36, leaf: 0.6, rock: 0.36, water: 0.1, field: 0.3, house: 0.48 };
-export const stackHeight = (s: Stone[]) => s.reduce((h, x) => h + HEIGHT[x], 0);
+/** Rot direkt am Boden ist noch kein Haus, sondern nur eine flache Platte. */
+const rise = (s: Stone, level: number) => (s === 'house' && level === 0 ? 0.17 : HEIGHT[s]);
+export const stackHeight = (s: Stone[]) => s.reduce((h, x, i) => h + rise(x, i), 0);
 
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => {
   const o = new THREE.Mesh(g, m);
@@ -118,6 +120,7 @@ export function stoneModel(stone: Stone, level: number, isTop: boolean, occupied
       break;
     }
     case 'house':
+      if (level === 0) { g.add(mesh(G.slab, M.slab)); break; }
       g.add(mesh(G.plinth, M.plinth));
       for (const o of [mesh(G.walls, M.wall), mesh(G.roof, M.roof), mesh(G.door, M.door)]) { o.position.y = 0.05; g.add(o); }
       break;
@@ -135,7 +138,7 @@ export function stackModel(stack: Stone[], turn = 0, occupied = false): THREE.Gr
     m.position.y = y;
     if (s !== 'water' && s !== 'field') m.rotation.y = turn;
     g.add(m);
-    y += HEIGHT[s];
+    y += rise(s, i);
   });
   return g;
 }

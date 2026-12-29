@@ -11,5 +11,3 @@ export interface Table {
   nudge(): Promise<void>;
   again(): Promise<void>;
 }
-/** Jede Person bekommt ein Tier als Zeichen. */
-export const AVATARS = ['frog', 'squirrel', 'raccoon', 'hare', 'kingfisher'];

@@ -28,6 +28,18 @@ describe('Online-Raum', () => {
     expect((await call(0, { type: 'start', mode: 'overlap' })).game!.players).toHaveLength(5);
     await expect(handle(store, 'u9', { type: 'get', code })).rejects.toThrow('gehörst nicht');
   });
+  it('jede Person hat ein eigenes Tier und kann es vor dem Start ändern', async () => {
+    const store = memory();
+    const { code } = await handle(store, 'a', { type: 'create', name: 'A', look: 'fox' });
+    expect((await handle(store, 'b', { type: 'join', code, name: 'B', look: 'fox' })).looks).toEqual(['fox', 'frog']);
+    expect((await handle(store, 'b', { type: 'look', code, look: 'panther' })).looks).toEqual(['fox', 'panther']);
+    await expect(handle(store, 'b', { type: 'look', code, look: 'fox' })).rejects.toThrow('schon jemand');
+    await expect(handle(store, 'b', { type: 'look', code, look: 'drache' })).rejects.toThrow('gibt es nicht');
+    await handle(store, 'a', { type: 'start', code, mode: 'turns' });
+    await expect(handle(store, 'b', { type: 'look', code, look: 'owl' })).rejects.toThrow('vor dem Start');
+    store.rooms.get(code)!.looks = [];
+    expect((await handle(store, 'a', { type: 'get', code })).looks).toEqual(['frog', 'squirrel']);
+  });
   it('verrät Beutel und Kartenstapel nie', async () => {
     const { call, store, code } = await table(2);
     const v = await call(0, { type: 'start', mode: 'overlap' });

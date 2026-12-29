@@ -4,7 +4,7 @@ import { animal, type AnimalCard, type PatternCell } from '../engine/animals';
 import { center } from '../engine/board';
 import type { Stone } from '../engine/landscape';
 import { figure } from './figures';
-import { addLights, lampGlow, occupiedModel, setLampGlow, stackModel, tileModel } from './models';
+import { addLights, lampGlow, occupiedModel, setLampGlow, stackModel, stoneModel, tileModel } from './models';
 
 const VIEW = new THREE.Vector3(0.1, 0.8, 1).normalize();
 
@@ -94,8 +94,9 @@ function picture(key: string, model: () => THREE.Object3D, w: number, h: number,
   return src;
 }
 
+const houseIcon = () => { const m = stoneModel('house', 1, true); m.rotation.y = 0.5; return m; };
 const STEEP = new THREE.Vector3(0.12, 1, 1).normalize();
 export const cardImage = (id: string) => picture(`karte-${id}`, () => habitat(animal(id)), 480, 320);
 export const habitatImage = (id: string) => picture(`raum-${id}`, () => portrait(animal(id)), 210, 280, STEEP);
 export const animalImage = (id: string) => picture(`tier-${id}`, () => figure(id), 168, 168);
-export const stoneImage = (s: Stone) => picture(`stein-${s}`, () => stackModel([s], 0.5), 160, 144);
+export const stoneImage = (s: Stone) => picture(`stein-${s}`, () => s === 'house' ? houseIcon() : stackModel([s], 0.5), 160, 144);

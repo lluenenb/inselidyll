@@ -3,7 +3,7 @@ import { animal, habitats } from '../engine/animals';
 import { apply, canAdopt, canTake, END_AT_FREE_CELLS, freeCells, isComplete, MAX_OPEN_CARDS, openCards, score, type Action } from '../engine/game';
 import { lastStepOn, withoutStep } from '../engine/revise';
 import type { Kind } from '../engine/landscape';
-import { NUDGE_MS } from '../online/protocol';
+import { looksOf, NUDGE_MS } from '../online/protocol';
 import type { BoardScene, Insets } from '../scene/BoardScene';
 import { animalImage } from '../scene/cardArt';
 import { BoardView } from './BoardView';
@@ -14,7 +14,8 @@ import { Result } from './Result';
 import { Rules } from './Rules';
 import { playPlace, playSettle, setEvening, setSound, soundOn } from './sound';
 import { loadBest, saveBest, saveSession, type Session } from './storage';
-import { AVATARS, type Table } from './tableView';
+import type { Table } from './tableView';
+import { whyNot } from './why';
 import { STEPS } from './tutorial';
 
 interface Props { start: Session; tutorial?: boolean; table?: Table; onMenu: () => void; onNew: () => void }
@@ -72,6 +73,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const say = (text: string) => setToast({ text, id: Date.now() });
   const shown = watching === null ? me : game.players[watching];
   const names = table?.room.names;
+  const looks = table ? looksOf(table.room) : [];
   const myTake = canTake(game, who) && !game.over;
 
   useEffect(() => { if (!tutorial && !table) saveSession(local.over ? null : { base: local, actions }); }, [local, actions, tutorial, table]);
@@ -199,7 +201,12 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     if (!me.building || busy) return;
     if (!targets.includes(cell) && lift(cell)) return;
     if (!stone) { if (lastStepOn(actions, cell) >= 0) say('Hier braucht ein Tier diesen Stein. Tippe zuerst auf das Tier.'); return; }
-    if (!act({ type: 'place', hand: handIndex, cell }) && !coach && !busy) say('Dieser Stein darf hier nicht stehen.');
+    if (!act({ type: 'place', hand: handIndex, cell }) && !coach && !busy) say(whyNot(me.cells[cell], stone));
+  };
+  /** Loslassen setzt nur diesen Stein und nimmt nie einen anderen hoch. */
+  const drop = (cell: number) => {
+    if (watching !== null || busy || !stone) return;
+    if (!act({ type: 'place', hand: handIndex, cell }) && !coach) say(whyNot(me.cells[cell], stone));
   };
 
   const finish = () => {
@@ -231,7 +238,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       if (!moved) return;
       const p = dragPoint(e), over = document.elementFromPoint(p.x, p.y);
       const cell = over?.closest('.dock') ? null : scene.current?.pick(p.x, p.y) ?? null;
-      if (cell !== null) tap(cell);
+      if (cell !== null) drop(cell);
     },
     onPointerCancel: () => { dragFrom.current = null; setDrag(null); setHover(null); },
     onClick: () => { setHand(i); setSettling(null); setReading(null); },
@@ -280,7 +287,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         <div className="bar">
           <button type="button" className="points" aria-label={`${points.total} Punkte, Aufschlüsselung zeigen`} onClick={() => setOpen('score')}><strong key={points.total}>{points.total}</strong><span>{points.total === 1 ? 'Punkt' : 'Punkte'}</span></button>
           {names && <div className="seats">{names.map((n, i) => i !== who && <button type="button" key={i} aria-pressed={watching === i} className={`seat${watching === i ? ' selected' : ''}${!game.over && (game.players[i].building || waitingFor === i) ? ' active' : ''}`}
-            aria-label={`Insel von ${n} ansehen`} onClick={() => setWatching(watching === i ? null : i)}><img src={animalImage(AVATARS[i])} alt="" /><span>{n}</span><b>{score(game.players[i]).total}</b></button>)}</div>}
+            aria-label={`Insel von ${n} ansehen`} onClick={() => setWatching(watching === i ? null : i)}><img src={animalImage(looks[i])} alt="" /><span>{n}</span><b>{score(game.players[i]).total}</b></button>)}</div>}
           <button type="button" className="round" aria-label="Menü" onClick={() => setOpen('menu')}><MenuIcon /></button>
         </div>
         {coach && <div className="coach" role="status"><p>{coach.text}</p>
@@ -340,7 +347,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         <ul className="breakdown">{(Object.keys(points.land) as Kind[]).map((k) => <li key={k}><StoneArt stone={KIND_STONE[k]} /><span>{KIND_NAME[k]}</span><b>{points.land[k]}</b></li>)}
           {me.cards.map((c) => <li key={c.id}><img className="stone" src={animalImage(c.id)} alt="" /><span>{animal(c.id).name} <small>{c.placed} von {animal(c.id).points.length}</small></span><b>{c.placed ? animal(c.id).points[c.placed - 1] : 0}</b></li>)}</ul>
         <p>Noch {freeCells(me)} Felder frei. Die Partie endet, wenn es höchstens zwei sind.</p></Modal>}
-      {game.over && result && <Result scores={game.players.map(score)} me={who} names={names} best={record.best} isRecord={record.isNew}
+      {game.over && result && <Result looks={looks} scores={game.players.map(score)} me={who} names={names} best={record.best} isRecord={record.isNew}
         onAgain={!table ? onNew : who === 0 ? () => void online(table.again(), () => setResult(false)) : undefined} onLook={() => setResult(false)} onMenu={onMenu} />}
     </main>
   );

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { follow, lastName, rememberName, rememberRoom, send } from '../online/client';
+import { follow, lastLook, lastName, rememberLook, rememberName, rememberRoom, send } from '../online/client';
 import type { Action, Mode } from '../engine/game';
-import { cleanCode, CODE_LENGTH, MAX_PLAYERS, type Request, type RoomView } from '../online/protocol';
+import { animal } from '../engine/animals';
+import { cleanCode, CODE_LENGTH, looksOf, LOOKS, MAX_PLAYERS, type Request, type RoomView } from '../online/protocol';
 import { animalImage } from '../scene/cardArt';
 import { GameScreen } from './GameScreen';
 import { BackIcon } from './icons';
-import { AVATARS, type Table } from './tableView';
+import { LookPicker } from './LookPicker';
+import type { Table } from './tableView';
 
 const inviteLink = (code: string) => `${location.origin}${location.pathname}#raum-${code}`;
 
@@ -18,6 +20,8 @@ const MODES: { id: Mode; name: string; text: string }[] = [
 export function Lobby({ invited, onMenu }: { invited: string; onMenu: () => void }) {
   const [room, setRoom] = useState<RoomView | null>(null);
   const [name, setName] = useState(lastName);
+  const [look, setLook] = useState(() => (LOOKS.includes(lastLook()) ? lastLook() : LOOKS[Math.floor(Math.random() * LOOKS.length)]));
+  const [picking, setPicking] = useState(false);
   const [code, setCode] = useState(invited);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(!!invited);
@@ -80,7 +84,12 @@ export function Lobby({ invited, onMenu }: { invited: string; onMenu: () => void
       else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); }
     } catch (e) { if ((e as Error).name !== 'AbortError') setError(`Kopieren ging nicht. Der Code ist ${room!.code}.`); }
   };
-  const remember = () => rememberName(name.trim());
+  const remember = () => { rememberName(name.trim()); rememberLook(look); };
+  const looks = room ? looksOf(room) : [];
+  const pick = (id: string) => {
+    setLook(id); rememberLook(id);
+    if (room && id !== looks[room.me]) void attempt({ type: 'look', code: room.code, look: id });
+  };
 
   return (
     <main className="lobby">
@@ -90,20 +99,22 @@ export function Lobby({ invited, onMenu }: { invited: string; onMenu: () => void
           <p className="code" aria-label={`Raumcode ${room.code}`}>{room.code}</p>
           <button type="button" className="primary" onClick={() => void share()}>{copied ? 'Link kopiert' : 'Einladungslink teilen'}</button>
           <ul className="people">{Array.from({ length: MAX_PLAYERS }, (_, i) => <li key={i} className={room.names[i] ? '' : 'empty'}>
-            {room.names[i] ? <><img src={animalImage(AVATARS[i])} alt="" /><span>{room.names[i]}{i === room.me && ' (du)'}</span></> : <span>Noch frei</span>}</li>)}</ul>
+            {room.names[i] ? <><img src={animalImage(looks[i])} alt="" /><span>{room.names[i]}{i === room.me && ' (du)'}</span>{i === room.me && <button type="button" disabled={busy} onClick={() => setPicking(true)}>Tier ändern</button>}</> : <span>Noch frei</span>}</li>)}</ul>
           {room.me === 0 && <div className="modes" role="radiogroup" aria-label="Spielweise">{MODES.map((m) => <button type="button" key={m.id} role="radio" aria-checked={mode === m.id} className={mode === m.id ? 'selected' : ''} onClick={() => setMode(m.id)}><b>{m.name}</b><span>{m.text}</span></button>)}</div>}
           {room.me === 0 ? <button type="button" className="primary" disabled={busy || room.names.length < 2} onClick={() => void attempt({ type: 'start', code: room.code, mode })}>
             {room.names.length < 2 ? 'Warte auf Mitspielende …' : `Mit ${room.names.length} Personen starten`}</button>
             : <p className="calm">{room.names[0]} startet die Partie.</p>}
         </> : <>
+          <button type="button" className="look" onClick={() => setPicking(true)}><img src={animalImage(look)} alt="" /><span><b>{animal(look).name}</b>Tier ändern</span></button>
           <label>Dein Name<input id="name" value={name} maxLength={16} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
-          {invited ? <button type="button" className="primary" disabled={busy || !name.trim()} onClick={() => { remember(); void attempt({ type: 'join', code: invited, name }); }}>Raum {invited} beitreten</button> : <>
-            <button type="button" className="primary" disabled={busy || !name.trim()} onClick={() => { remember(); void attempt({ type: 'create', name }); }}>Neuen Raum eröffnen</button>
+          {invited ? <button type="button" className="primary" disabled={busy || !name.trim()} onClick={() => { remember(); void attempt({ type: 'join', code: invited, name, look }); }}>Raum {invited} beitreten</button> : <>
+            <button type="button" className="primary" disabled={busy || !name.trim()} onClick={() => { remember(); void attempt({ type: 'create', name, look }); }}>Neuen Raum eröffnen</button>
             <p className="or">oder mit Code beitreten</p>
             <div className="join"><input id="code" aria-label="Raumcode" placeholder="Code" value={code} autoCapitalize="characters" autoComplete="off" onChange={(e) => setCode(cleanCode(e.target.value))} />
-              <button type="button" disabled={busy || !name.trim() || code.length < CODE_LENGTH} onClick={() => { remember(); void attempt({ type: 'join', code, name }); }}>Beitreten</button></div></>}
+              <button type="button" disabled={busy || !name.trim() || code.length < CODE_LENGTH} onClick={() => { remember(); void attempt({ type: 'join', code, name, look }); }}>Beitreten</button></div></>}
           <p className="calm">2 bis 5 Personen, ohne Anmeldung. Dein Name ist nur im Raum sichtbar.</p>
         </>}
+        {picking && <LookPicker look={room ? looks[room.me] : look} taken={looks.filter((_, i) => i !== room?.me)} onPick={pick} onClose={() => setPicking(false)} />}
         {error && <p className="error" role="alert">{error}</p>}
       </div>
     </main>

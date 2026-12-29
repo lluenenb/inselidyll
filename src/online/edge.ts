@@ -15,13 +15,13 @@ function store(db: Admin): Store {
     async load(code) {
       const row = ok(await db.from('rooms').select('*, room_secrets(bag, deck)').eq('code', code).maybeSingle());
       if (!row) return null;
-      const { version, status, names, members, room_secrets: s } = row;
+      const { version, status, names, looks, members, room_secrets: s } = row;
       const secret = Array.isArray(s) ? s[0] : s;
-      return { code, version, status, names, members, changed: Date.parse(row.changed), game: row.game && { ...row.game, bag: secret.bag, deck: secret.deck } } as Room;
+      return { code, version, status, names, looks, members, changed: Date.parse(row.changed), game: row.game && { ...row.game, bag: secret.bag, deck: secret.deck } } as Room;
     },
-    insert: async (r) => ok(await db.rpc('open_room', { p_code: r.code, p_name: r.names[0], p_host: r.members[0] })),
+    insert: async (r) => ok(await db.rpc('open_room', { p_code: r.code, p_name: r.names[0], p_host: r.members[0], p_look: r.looks[0] })),
     save: async (r, expected) => ok(await db.rpc('save_room', {
-      p_code: r.code, p_expected: expected, p_status: r.status, p_names: r.names, p_members: r.members,
+      p_code: r.code, p_expected: expected, p_status: r.status, p_names: r.names, p_looks: r.looks, p_members: r.members,
       p_game: publicGame(r.game), p_bag: r.game?.bag ?? null, p_deck: r.game?.deck ?? null,
     })),
     async recentRooms(uid) {

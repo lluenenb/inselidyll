@@ -16,7 +16,7 @@ export function FlatBoard({ cells, insets, highlights = [], onTap, spin }: Props
       <svg viewBox={box.join(' ')}>
         {cells.map((c, i) => <g key={i} transform={`translate(${X[i]} ${Z[i]})`} role="button" aria-label={label(c.stack, i) + (c.animal ? ', bewohnt' : '')} onClick={() => onTap?.(i)}>
           <polygon points={HEX} className={highlights.includes(i) ? 'target' : ''} />
-          {c.stack.map((s, n) => <circle key={n} r={0.36 - n * 0.1} fill={STONE_COLOR[s]} />)}
+          {c.stack.map((s, n) => <circle key={n} r={0.36 - n * 0.1} fill={STONE_COLOR[s]} stroke="#ffffff66" strokeWidth={0.02} />)}
           {c.animal && <circle r="0.09" className="lives" />}
         </g>)}
       </svg>

@@ -3,7 +3,7 @@ import { cellAt, HEXES, NEIGHBORS } from './board';
 import { ANIMALS, animal, habitats } from './animals';
 import { botFinish, botTurn } from './bot';
 import { apply, canTake, emptyBoard, freeCells, newGame, score, type Game } from './game';
-import { canPlace, largestWater, riverPoints, scoreLandscape, STONE_COUNTS, type Cell, type Stone } from './landscape';
+import { canPlace, longestRiver, riverPoints, scoreLandscape, STONE_COUNTS, type Cell, type Stone } from './landscape';
 
 const board = (stacks: [q: number, r: number, ...s: Stone[]][]): Cell[] => {
   const b = emptyBoard();
@@ -46,6 +46,18 @@ describe('Bauregeln', () => {
   it('Felder mit Tier sind gesperrt', () => expect(canPlace({ stack: ['wood'], animal: 'owl' }, 'wood')).toBe(false));
 });
 
+describe('Stapeln', () => {
+  it('es entstehen nur die 14 erlaubten Stapel', () => {
+    const seen = new Set<string>(), open: Stone[][] = [[]];
+    for (const stack of open) for (const s of ['wood', 'leaf', 'rock', 'water', 'field', 'house'] as Stone[]) {
+      const next = [...stack, s];
+      if (!canPlace({ stack, animal: null }, s) || seen.has(next.join())) continue;
+      seen.add(next.join()); open.push(next);
+    }
+    expect([...seen].sort()).toEqual(['water', 'field', 'leaf', 'wood', 'wood,wood', 'wood,leaf', 'wood,wood,leaf', 'rock', 'rock,rock', 'rock,rock,rock', 'house', 'wood,house', 'rock,house', 'house,house'].sort());
+  });
+});
+
 describe('Wertung', () => {
   it('Bäume 1/3/7, kahle Stämme 0', () => {
     expect(scoreLandscape(board([[0, 0, 'leaf'], [1, 0, 'wood', 'leaf'], [2, 0, 'wood', 'wood', 'leaf'], [-3, 0, 'wood', 'wood']])).tree).toBe(11);
@@ -54,12 +66,13 @@ describe('Wertung', () => {
     expect(scoreLandscape(board([[0, 0, 'rock', 'rock', 'rock']])).mountain).toBe(0);
     expect(scoreLandscape(board([[0, 0, 'rock', 'rock', 'rock'], [1, 0, 'rock']])).mountain).toBe(8);
   });
-  it('Wasser zählt nach Größe der zusammenhängenden Fläche', () => {
-    expect(largestWater(board([[0, 0, 'water'], [1, 0, 'water'], [0, 1, 'water']]))).toBe(3);
-    expect(largestWater(board([]))).toBe(0);
+  it('Fluss zählt den kürzesten Weg zwischen den Enden', () => {
+    expect(longestRiver(board([[0, 0, 'water'], [1, 0, 'water'], [0, 1, 'water']]))).toBe(2);
+    expect(longestRiver(board([[-3, 0, 'water'], [-2, 0, 'water'], [-1, 0, 'water'], [0, 0, 'water']]))).toBe(4);
+    expect(longestRiver(board([]))).toBe(0);
     expect([1, 2, 3, 4, 5, 6, 7, 8, 15, 23].map(riverPoints)).toEqual([0, 2, 5, 8, 11, 15, 19, 23, 51, 83]);
   });
-  it('nur die größte Wasserfläche zählt', () => {
+  it('nur der längste Fluss zählt', () => {
     expect(scoreLandscape(board([[-3, 0, 'water'], [-2, 0, 'water'], [0, 0, 'water'], [1, 0, 'water'], [2, 0, 'water']])).water).toBe(5);
   });
   it('Je Blumengruppe ab zwei Feldern 5', () => {

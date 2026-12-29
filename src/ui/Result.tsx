@@ -3,7 +3,6 @@ import type { Kind } from '../engine/landscape';
 import { animalImage } from '../scene/cardArt';
 import { KIND_COLOR, KIND_NAME } from './icons';
 import { Modal } from './Modal';
-import { AVATARS } from './tableView';
 
 const RANKS: [number, string, string][] = [
   [130, 'Inselidyll', 'Eine Insel wie verzaubert.'],
@@ -14,12 +13,12 @@ const RANKS: [number, string, string][] = [
 ];
 
 interface Props {
-  scores: Score[]; me: number; names?: string[]; best: number; isRecord: boolean;
+  scores: Score[]; me: number; names?: string[]; looks: string[]; best: number; isRecord: boolean;
   /** Fehlt online für alle, die den Raum nicht eröffnet haben. */
   onAgain?: () => void; onLook: () => void; onMenu: () => void;
 }
 
-export function Result({ scores, me, names, best, isRecord, onAgain, onLook, onMenu }: Props) {
+export function Result({ scores, me, names, looks, best, isRecord, onAgain, onLook, onMenu }: Props) {
   const score = scores[me];
   const rank = RANKS.findIndex(([min]) => score.total >= min), next = RANKS[rank - 1];
   const rows = [...(Object.keys(score.land) as Kind[]).map((k) => ({ name: KIND_NAME[k], n: score.land[k], color: KIND_COLOR[k] })),
@@ -32,7 +31,7 @@ export function Result({ scores, me, names, best, isRecord, onAgain, onLook, onM
     <Modal title={title} onClose={onLook}>
       <div className="result">
         {names ? <ol className="ranking">{order.map(({ i, n }) => <li key={i} className={i === me ? 'me' : ''}>
-          <b>{order.filter((o) => o.n > n).length + 1}.</b><img src={animalImage(AVATARS[i])} alt="" /><span>{names[i]}</span><strong>{n}</strong></li>)}</ol>
+          <b>{order.filter((o) => o.n > n).length + 1}.</b><img src={animalImage(looks[i])} alt="" /><span>{names[i]}</span><strong>{n}</strong></li>)}</ol>
         : <><p className="result-total"><strong>{score.total}</strong> Punkte</p><p>{RANKS[rank][2]} {next && `Noch ${next[0] - score.total} bis „${next[1]}“.`}</p></>}
         <p className="result-best">{isRecord ? 'Dein neuer Rekord!' : `Dein Rekord: ${best}`}</p>
         <ul>{rows.map((r) => <li key={r.name}><span>{r.name}</span><i><em style={{ width: `${(r.n / max) * 100}%`, background: r.color }} /></i><b>{r.n}</b></li>)}</ul>
