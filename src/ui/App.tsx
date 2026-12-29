@@ -9,6 +9,7 @@ import { GameScreen } from './GameScreen';
 import { Lobby } from './Lobby';
 import { GearIcon, InfoIcon } from './icons';
 import { Settings } from './Settings';
+import { uiScale } from './size';
 import { loadPacks, PackPicker } from './packs';
 import { Points } from './Points';
 import { Rules } from './Rules';
@@ -48,7 +49,11 @@ export function App() {
   return <Menu onOnline={(code) => setScreen({ name: 'online', code })} onNew={fresh} onResume={open} onTutorial={() => open({ base: tutorialGame(), actions: [] }, true)} />;
 }
 
-const MENU_INSETS = { top: 150, right: 0, bottom: 290 };
+/** Quer auf dem Tablet stehen die Knöpfe neben der Insel, sonst darunter. */
+const menuInsets = () => {
+  const s = uiScale(), beside = innerWidth > innerHeight && innerWidth >= 900 && innerHeight >= 600;
+  return beside ? { top: 125 * s, right: 390 * s, bottom: 30 } : { top: 150 * Math.min(1.25, s), right: 0, bottom: 290 * s };
+};
 
 function Menu({ onNew, onResume, onTutorial, onOnline }: { onOnline: (code: string) => void; onNew: () => void; onResume: (s: Session) => void; onTutorial: () => void }) {
   const [rules, setRules] = useState(false);
@@ -62,12 +67,14 @@ function Menu({ onNew, onResume, onTutorial, onOnline }: { onOnline: (code: stri
   const best = useMemo(loadBest, []);
   const room = useMemo(lastRoom, []);
   const cells = useMemo(showcase, []);
+  const [insets, setInsets] = useState(menuInsets);
+  useEffect(() => { const fit = () => setInsets(menuInsets()); addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, []);
   return (
     <main className="menu">
       <button type="button" className="round info" aria-label="So gibt es Punkte" onClick={() => setPoints(true)}><InfoIcon /></button>
       <button type="button" className="round gear" aria-label="Einstellungen" onClick={() => setSettings(true)}><GearIcon /></button>
       <div className="menu-title"><h1>Inselidyll</h1><p>Baue deine Insel und locke Tiere an.</p></div>
-      <BoardView cells={cells} time={0.3} insets={MENU_INSETS} spin />
+      <BoardView cells={cells} time={0.3} insets={insets} spin />
       <nav className="menu-nav">
         {asking ? <><h2>Welche Tiere spielen mit?</h2><p>Die 32 Originale sind immer dabei.</p><PackPicker />{saved && <p>Deine laufende Partie geht beim Start verloren.</p>}<button type="button" className="primary" onClick={onNew}>Partie starten</button><button type="button" onClick={() => setAsking(false)}>Zurück</button></>
         : closing ? <><p>Die Partie in Raum {room} wird gelöscht. Wenn du den Raum eröffnet hast, verschwindet sie für alle.</p><button type="button" className="primary" onClick={close}>Löschen und neuer Raum</button><button type="button" onClick={() => { setClosing(false); setError(''); }}>Zurück</button>{error && <p className="error" role="alert">{error}</p>}</> : <>

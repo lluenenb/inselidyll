@@ -2,17 +2,17 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { animal, habitats } from '../engine/animals';
 import { apply, canAdopt, canTake, END_AT_FREE_CELLS, freeCells, isComplete, MAX_OPEN_CARDS, openCards, score, type Action } from '../engine/game';
 import { lastStepOn, withoutStep } from '../engine/revise';
-import type { Kind } from '../engine/landscape';
 import { looksOf, NUDGE_MS } from '../online/protocol';
 import type { BoardScene, Insets } from '../scene/BoardScene';
 import { animalImage } from '../scene/cardArt';
 import { BoardView } from './BoardView';
 import { AnimalButton, BigCard, CardPopup, EnlargeCard } from './Card';
+import { ScoreSheet } from './ScoreSheet';
 import { TableAnimals } from './TableAnimals';
 import { Chooser } from './Chooser';
 import { useSize } from './size';
 import { Settings } from './Settings';
-import { FoldIcon, PawIcon, InfoIcon, BackIcon, CheckIcon, KIND_NAME, KIND_STONE, MenuIcon, StoneArt, STONE_NAME, UndoIcon } from './icons';
+import { FoldIcon, PawIcon, StarIcon, InfoIcon, BackIcon, CheckIcon, MenuIcon, StoneArt, STONE_NAME, UndoIcon } from './icons';
 import { Modal } from './Modal';
 import { Finale } from './Finale';
 import { Result } from './Result';
@@ -72,6 +72,8 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const [warned, setWarned] = useState(false);
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState<number | null>(null);
+  // Beim Wechsel zu einer anderen Insel bleibt keine Karte offen.
+  useEffect(() => { setReading(null); setSettling(null); }, [watching]);
   const [record, setRecord] = useState({ best: loadBest(), isNew: false });
   const [now, setNow] = useState(Date.now);
   const [insets, setInsets] = useState<Insets>({ top: 60, right: 0, bottom: 200 });
@@ -269,7 +271,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     onPointerCancel: () => { swipe.current = null; bottomRef.current!.style.transform = ''; },
   };
   /** Tierkarten der Person, deren Insel gerade zu sehen ist. */
-  const paw = watching !== null && names && <button type="button" className="paw" aria-label={`Tiere von ${names[watching]} ansehen`} onClick={() => setOpen('animals')}><PawIcon />Tiere</button>;
+  const paw = watching !== null && names && <><button type="button" className="paw sum" aria-label={`Punkte von ${names[watching]}: ${score(shown).total}, Aufschlüsselung zeigen`} onClick={() => setOpen('score')}><StarIcon /><b>{score(shown).total}</b><span>Punkte</span></button><button type="button" className="paw" aria-label={`Tiere von ${names[watching]} ansehen`} onClick={() => setOpen('animals')}><PawIcon />Tiere</button></>;
   const grip = foldable && <button type="button" className={`grip${folded ? ' up' : ''}`} aria-expanded={!folded} aria-label={folded ? 'Steine und Tiere zeigen' : 'Steine und Tiere wegklappen'} onClick={() => fold(!folded)}><FoldIcon /></button>;
 
   const tap = (cell: number) => {
@@ -410,7 +412,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
           {stalled && <button type="button" disabled={busy} onClick={() => void online(table!.nudge(), () => {})}>Computer ziehen lassen</button>}
         </section>
         : watching !== null && names ? <section className="shelf line">{paw}<button type="button" className="round" aria-label="Zurück zu deiner Insel" onClick={() => setWatching(null)}><BackIcon /></button>
-          <p>Insel von <b>{names[watching]}</b>, {score(shown).total} Punkte</p></section>
+          <p>Insel von <b>{names[watching]}</b></p></section>
         : game.over ? <section className="shelf line"><button type="button" className="primary wide" onClick={() => setResult(true)}>Auswertung zeigen</button></section>
         : me.building ? <section className="shelf line">
           <button type="button" className="round undo" aria-label="Rückgängig" onClick={undo} disabled={!actions.length || busy || !!coach}><UndoIcon /></button>
@@ -453,10 +455,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       {big && <BigCard card={animal(big)} placed={open === 'animals' ? undefined : shown.cards.find((c) => c.id === big)?.placed} onClose={() => setBig(null)} />}
       {open === 'points' && <Points onClose={() => setOpen(null)} />}
       {open === 'rules' && <Rules onClose={() => setOpen(null)} />}
-      {open === 'score' && <Modal title={`${points.total} ${points.total === 1 ? 'Punkt' : 'Punkte'}`} onClose={() => setOpen(null)}>
-        <ul className="breakdown">{(Object.keys(points.land) as Kind[]).map((k) => <li key={k}><StoneArt stone={KIND_STONE[k]} /><span>{KIND_NAME[k]}</span><b>{points.land[k]}</b></li>)}
-          {me.cards.map((c) => <li key={c.id}><img className="stone" src={animalImage(c.id)} alt="" /><span>{animal(c.id).name} <small>{c.placed} von {animal(c.id).points.length}</small></span><b>{c.placed ? animal(c.id).points[c.placed - 1] : 0}</b></li>)}</ul>
-        <p>Noch {freeCells(me)} Felder frei. Die Partie endet, wenn es höchstens zwei sind.</p></Modal>}
+      {open === 'score' && <ScoreSheet players={game.players} names={names} looks={looks} who={who} start={watching ?? who} onClose={() => setOpen(null)} />}
       {game.over && finale && <Finale players={game.players} names={names} looks={looks} me={who} sceneRef={scene} onIsland={(island) => setFinale({ island })} onDone={() => { setFinale(null); setResult(true); }} />}
       {game.over && result && <Result onFinale={() => { setResult(false); setFinale({ island: who }); }} looks={looks} scores={game.players.map(score)} me={who} names={names} best={record.best} isRecord={record.isNew}
         onAgain={!table ? onNew : who === 0 ? () => void online(table.again(), () => setResult(false)) : undefined} onLook={() => setResult(false)} onMenu={onMenu} />}

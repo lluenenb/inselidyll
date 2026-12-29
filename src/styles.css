@@ -164,7 +164,7 @@ dialog::backdrop { background: #2f423866; }
 .ranking li.me { background: #dcebd3; } .ranking img { width: 42px; } .ranking strong { font: 600 24px var(--display); }
 
 /* Breite und flache Bildschirme: Ablage neben der Insel */
-@media (min-width: 900px), (max-height: 520px) and (min-width: 600px) {
+@media (min-width: 900px) and (orientation: landscape), (max-height: 520px) and (min-width: 600px) {
   .dock { left: auto; right: 20px; bottom: 20px; width: clamp(300px, 32vw, 400px); }
   .head { padding: 18px 20px 6px; }
 }
@@ -258,7 +258,7 @@ dialog::backdrop { background: #2f423866; }
 /* Größere Bedienung. Gemessen werden .head und .base selbst, deshalb wachsen nur ihre Inhalte. */
 html[data-size=gross] { --z: 1.16; --z-bar: 1.1; } html[data-size=riesig] { --z: 1.32; --z-bar: 1.2; }
 .head > .bar { zoom: var(--z-bar, 1); }
-.head > :not(.bar), .notes > *, .base > *, .modal, .lobby-box, .menu-nav, .banner, .bubble, .finale > .caption, .finale > .skip { zoom: var(--z, 1); }
+.head > :not(.bar), .notes > *, .base > *, .modal, .lobby-box, .menu-nav, .banner, .finale > .caption, .finale > .skip { zoom: var(--z, 1); }
 html:not([data-size=normal]) .market, html:not([data-size=normal]) .mine { display: flex; justify-content: safe center; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; padding: 10px 8px 3px 2px; margin-top: -10px; }
 html:not([data-size=normal]) .animal { flex: 0 0 72px; touch-action: pan-x; } html:not([data-size=normal]) .animal img { max-height: 80px; }
 html:not([data-size=normal]) .display { flex-direction: column; flex-wrap: nowrap; align-items: center; min-width: 0; } html:not([data-size=normal]) .display .stone { width: 36px; height: 28px; }
@@ -323,3 +323,22 @@ html[data-size=riesig] .menu-nav h2 { font-size: 18px; } html[data-size=riesig] 
 .table-sum { text-align: center; } .table-sum b { font: 600 26px var(--display); color: var(--green); } .table-none { padding: 26px 10px; text-align: center; color: var(--soft); }
 .table-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 0; list-style: none; } html[data-size=riesig] .table-cards { grid-template-columns: 1fr; }
 .table-cards button { width: 100%; height: 100%; display: grid; align-content: start; justify-items: start; gap: 4px; padding: 0 0 10px; overflow: hidden; border: 0; border-radius: 20px; background: #fff; text-align: left; box-shadow: 0 2px 8px #24305018; } .table-cards img { display: block; width: 100%; height: auto; background: linear-gradient(#cbe8f0, #f3f1df); } .table-cards b { padding: 2px 10px 0; font: 600 17px/1.1 var(--display); } .table-cards .card-points { padding: 0 10px; margin: 0; gap: 4px; } .table-cards .card-points i { min-width: 25px; }
+
+/* Bewertungsblase: nur die Schrift wächst, ihr Platz kommt in echten Bildschirmpunkten. */
+.bubble { font-size: calc(21px * var(--z, 1)); }
+/* Tablet und Computer: Die Bedienung wächst mit dem Bildschirm (--z kommt aus size.ts). */
+html[data-roomy] .dock { max-width: calc(440px * var(--z)); }
+html[data-roomy] dialog { width: min(100% - 40px, 590px * var(--z-modal)); } html[data-roomy] .modal { zoom: var(--z-modal); }
+html[data-roomy] .menu > .round { zoom: var(--z-bar); } html[data-roomy] .menu h1 { font-size: calc(62px * var(--z)); } html[data-roomy] .menu-title p { font-size: calc(17px * var(--z)); }
+html[data-roomy] .display .stone { width: 34px; height: 31px; } html[data-roomy] .display { gap: 1px; }
+html[data-roomy] .dragged img { width: calc(72px * var(--z)); height: calc(65px * var(--z)); }
+html[data-roomy] .podium-on > * { zoom: var(--z-bar); }
+@media (min-width: 900px) and (orientation: landscape) { html[data-roomy] .menu-nav { position: absolute; right: 34px; top: 50%; translate: 0 -50%; margin: 0; width: 330px; } html[data-roomy] .menu-title { width: calc(100% - 390px * var(--z)); align-self: flex-start; } html[data-roomy] .dock { width: min(47vw, 372px * var(--z)); max-width: none; } html[data-roomy] .display .stone { width: 29px; height: 28px; } }
+
+/* Punkte einer anderen Person, links an der Leiste */
+.paw.sum { right: auto; left: 18px; gap: 5px; background: #fffaf0; color: var(--green); } .paw.sum span { font: 600 14px 'Nunito Variable', sans-serif; color: var(--ink); }
+html[data-size=gross] .paw.sum span, html[data-size=riesig] .paw.sum span { display: none; } html[data-size=riesig] .paw.sum { left: 12px; right: auto; }
+/* Der eigene Platz ist zart grün, damit man sich sofort findet. */
+.seat.own, .seat.own.selected { background: #d6ecce !important; } .seat.own span { color: #2f6343; } .people-tabs .own { background: #d6ecce; } .people-tabs .own.selected { background: #e6f5e0 !important; }
+/* Quer auf dem Tablet reicht die Höhe nicht für alles: Beim Lesen einer Karte weichen die eigenen Tiere kurz. */
+@media (min-width: 900px) and (max-height: 900px) and (orientation: landscape) { .dock:has(.popup):has(.market) .mine { display: none; } }
