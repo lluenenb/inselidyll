@@ -292,3 +292,24 @@ html[data-size=riesig] .popup { grid-template-columns: 1fr; padding: 10px 14px; 
 .pack i { width: 46px; height: 27px; border-radius: 14px; background: #d8cfb8; position: relative; transition: background .15s; } .pack i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .pack.on { border-color: var(--green); background: #fff; } .pack.on i { background: var(--green); } .pack.on i::after { transform: translateX(19px); }
 html[data-size=riesig] .pack span { font-size: 12.5px; } html[data-size=riesig] .pack b { font-size: 15px; } html[data-size=riesig] .pack { grid-template-columns: 38px 1fr auto; gap: 7px; }
+
+/* Auswahl in den großen Stufen: Reiter, große Steine, große Tierkarten */
+.tabs { display: flex; gap: 5px; padding: 4px; border-radius: 22px; background: #e9e0c9; }
+.tabs button { flex: 1; min-height: 38px; padding: 0 4px; border: 0; border-radius: 18px; background: none; font: 600 17px var(--display); white-space: nowrap; } .tabs button.on { background: #fff; color: var(--green); box-shadow: 0 2px 6px #24305022; }
+.displays.big { gap: 5px; } .displays.big .display { padding: 6px 0; gap: 2px; border-radius: 18px; } html:not([data-size=normal]) .displays.big .display .stone { width: 94%; height: auto; aspect-ratio: 46 / 38; }
+.displays.big.idle .display { opacity: 1; }
+.wide-cards { display: flex; gap: 9px; margin: 0 -12px; padding: 2px 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; } .wide-cards::-webkit-scrollbar { display: none; }
+.wide-card { position: relative; flex: 0 0 82%; scroll-snap-align: center; display: grid; align-content: start; min-height: 0; padding: 0 0 8px; overflow: hidden; border: 3px solid transparent; border-radius: 22px; background: #fff; text-align: left; font-weight: 500; }
+.wide-card img { display: block; width: 100%; height: auto; aspect-ratio: 900 / 560; object-fit: contain; background: linear-gradient(#cbe8f0, #f3f1df); pointer-events: none; }
+.wide-card.dim img { opacity: .55; }
+.face { display: grid; gap: 2px; padding: 5px 10px 0; font-size: 14px; line-height: 1.22; } .face > b { font: 600 18px var(--display); } .face strong { font-weight: 800; white-space: nowrap; } .face .card-points { margin-top: 3px; }
+.wide-card em { position: absolute; right: 7px; top: 7px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--green); color: #fff; font: 800 17px 'Nunito Variable', sans-serif; }
+.dots { display: flex; justify-content: center; gap: 2px; margin: -4px 0 -6px; } .dots button { width: 22px; min-height: 20px; height: 20px; padding: 0; border: 0; background: none; display: grid; place-items: center; } .dots button::before { content: ''; width: 8px; height: 8px; border-radius: 4px; background: #cfc4a8; } .dots button.on::before { width: 18px; background: var(--green); }
+html[data-size=riesig] .mine .animal { flex-basis: 80px; } html[data-size=riesig] .mine .animal img { max-height: 92px; }
+@media (max-height: 620px) { .wide-card img { aspect-ratio: 900 / 470; } html:not([data-size=normal]) .displays.big .display .stone { width: 84%; } }
+/* Name und Punkte teilen sich eine Zeile */
+.face-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 6px; } .face-top b { font: 600 17px/1.15 var(--display); } .face .face-top .card-points { gap: 3px; margin: 0; flex-wrap: nowrap; } .face-top .card-points i { min-width: 24px; line-height: 22px; font-size: 13px; }
+.wide-card { padding-bottom: 7px; } .wide-card img { aspect-ratio: 900 / 540; } .face { padding-top: 6px; } .tabs button { min-height: 34px; }
+@media (max-height: 760px) { .dots { display: none; } .wide-card img { aspect-ratio: 900 / 500; } html[data-size=riesig] .face { font-size: 13px; } html:not([data-size=normal]) .shelf:has(.tabs) { gap: 7px; padding: 10px 12px; } html:not([data-size=normal]) .shelf:has(.tabs) .wide { min-height: 46px; } }
+@media (max-height: 620px) { .wide-card img { aspect-ratio: 900 / 450; } .face-text { display: none; } }
+html:not([data-size=normal]) .follow { min-height: 44px; } html:not([data-size=normal]) .follow .round { width: 40px; height: 40px; min-height: 40px; } html:not([data-size=normal]) .follow p { font-size: 15px; line-height: 1.2; } html[data-size=riesig] .follow { gap: 5px; } html[data-size=riesig] .follow .stone { width: 36px; }

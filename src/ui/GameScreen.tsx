@@ -8,6 +8,8 @@ import type { BoardScene, Insets } from '../scene/BoardScene';
 import { animalImage } from '../scene/cardArt';
 import { BoardView } from './BoardView';
 import { AnimalButton, BigCard, CardPopup, EnlargeCard } from './Card';
+import { Chooser } from './Chooser';
+import { useSize } from './size';
 import { Settings } from './Settings';
 import { FoldIcon, InfoIcon, BackIcon, CheckIcon, KIND_NAME, KIND_STONE, MenuIcon, StoneArt, STONE_NAME, UndoIcon } from './icons';
 import { Modal } from './Modal';
@@ -59,6 +61,8 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const [big, setBig] = useState<string | null>(null);
   // Weggeklappte Ablage: Die Insel ist frei, unten bleibt nur eine schmale Leiste.
   const [folded, setFolded] = useState(false);
+  // In den großen Stufen gibt es Reiter und große Karten statt eines Hinweisfensters.
+  const large = useSize() !== 'normal' && !tutorial;
   const swipe = useRef<{ x: number; y: number; dy: number } | null>(null);
   const [result, setResult] = useState(false);
   /** Ende der Partie: Rundflug über die Insel dieser Person, danach die Siegerehrung. */
@@ -330,9 +334,16 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const held = card ? me.cards.find((c) => c.id === card) : undefined;
   const pressMine = (id: string) => {
     if (spots[id]?.length) { setReading(null); setSettling(settling === id ? null : id); }
+    else if (large) { setSettling(null); setBig(id); }
     else { setSettling(null); setReading(reading === id ? null : id); }
   };
   const pressMarket = (id: string) => {
+    if (large) {
+      if (!myTake) setBig(id);
+      else if (!canAdopt(me, id)) say(full ? 'Du hast schon vier offene Tiere.' : 'Dieses Tier hast du schon.');
+      else setMarket(market === id ? null : id);
+      return;
+    }
     if (!myTake || !canAdopt(me, id)) { setReading(reading === id ? null : id); return; }
     setReading(null); setMarket(market === id ? null : id);
   };
@@ -367,19 +378,20 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       <div className="dock"><div className="notes">
         {toast && <div className="toast" key={toast.id} role="status">{toast.text}</div>}
         {settling && watching === null && !toast && <div className="toast settle" role="status">Tippe auf ein orange markiertes Feld.</div>}
-        {card && !settling && !folded && (watching === null || live) && !toast && <CardPopup card={animal(card)} placed={(watching === null ? held : shown.cards.find((c) => c.id === card))?.placed} onTap={() => (me.building || !foldable ? setReading(null) : fold(true))} onClose={() => { setSettling(null); setReading(null); setMarket(null); }}
+        {card && !large && !settling && !folded && (watching === null || live) && !toast && <CardPopup card={animal(card)} placed={(watching === null ? held : shown.cards.find((c) => c.id === card))?.placed} onTap={() => (me.building || !foldable ? setReading(null) : fold(true))} onClose={() => { setSettling(null); setReading(null); setMarket(null); }}
           note={reading && !held && full ? 'Du hast schon vier offene Tiere.' : reading && held && game.market.includes(reading) && myTake && !isComplete(held) ? 'Dieses Tier hast du schon.' : null} />}
         </div><div className="base" ref={bottomRef} {...swipes}>
         {folded && me.building && watching === null && mine.length > 0 && <button type="button" className="peek" onClick={() => fold(false)}><FoldIcon />Deine Tiere</button>}
-        {mine.length > 0 && watching === null && !game.over && !folded && <div className="mine" aria-label="Deine Tiere">{mine.map((c) => <AnimalButton key={c.id} card={animal(c.id)} placed={c.placed} ready={!!spots[c.id]?.length} selected={card === c.id} onClick={() => pressMine(c.id)} />)}</div>}
+        {mine.length > 0 && watching === null && !game.over && !folded && (!large || me.building) && <div className="mine" aria-label="Deine Tiere">{mine.map((c) => <AnimalButton key={c.id} card={animal(c.id)} placed={c.placed} ready={!!spots[c.id]?.length} selected={card === c.id} onClick={() => pressMine(c.id)} />)}</div>}
 
         {following ? <section className="shelf">{grip}
           <div className="follow"><button type="button" className="round" aria-label="Zurück zu deiner Insel" onClick={() => setWatching(null)}><BackIcon /></button>
             <p><b>{names![active]}</b> {shown.building ? (shown.hand.length ? 'setzt noch' : 'ist gleich fertig') : 'wählt gerade …'}</p>
             {shown.hand.map((s, i) => <StoneArt key={i} stone={s} />)}</div>
-          {!folded && !shown.building && <><div className="displays idle">{game.displays.map((d, i) => <div key={i} className="display">{d.map((s, j) => <StoneArt key={j} stone={s} />)}</div>)}</div>
+          {!folded && !shown.building && large && <Chooser displays={game.displays} market={game.market} mine={mine} active={false} busy={busy} display={null} card={null} canTakeAnimal={() => true} room={false} onDisplay={() => {}} onCard={setBig} onEnlarge={setBig} onTake={() => {}} />}
+          {!folded && !shown.building && !large && <><div className="displays idle">{game.displays.map((d, i) => <div key={i} className="display">{d.map((s, j) => <StoneArt key={j} stone={s} />)}</div>)}</div>
             <div className="market">{game.market.map((id) => <AnimalButton key={id} card={animal(id)} selected={reading === id} onClick={() => setReading(reading === id ? null : id)} />)}</div></>}
-          {!folded && shown.building && shown.cards.some((c) => !isComplete(c)) && <div className="mine">{shown.cards.filter((c) => !isComplete(c)).map((c) => <AnimalButton key={c.id} card={animal(c.id)} placed={c.placed} selected={reading === c.id} onClick={() => setReading(reading === c.id ? null : c.id)} />)}</div>}
+          {!folded && shown.building && shown.cards.some((c) => !isComplete(c)) && <div className="mine">{shown.cards.filter((c) => !isComplete(c)).map((c) => <AnimalButton key={c.id} card={animal(c.id)} placed={c.placed} selected={reading === c.id} onClick={() => (large ? setBig(c.id) : setReading(reading === c.id ? null : c.id))} />)}</div>}
           {stalled && <button type="button" disabled={busy} onClick={() => void online(table!.nudge(), () => {})}>Computer ziehen lassen</button>}
         </section>
         : watching !== null && names ? <section className="shelf line"><button type="button" className="round" aria-label="Zurück zu deiner Insel" onClick={() => setWatching(null)}><BackIcon /></button>
@@ -398,13 +410,14 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         : <section className="shelf">{grip}
           {!myTake && names && <p className="wait">{waitingFor === who || waitingFor < 0 ? 'Einen Moment …' : `${names[waitingFor]} ${game.players[waitingFor].building ? 'baut noch' : 'wählt gerade'} …`}
             {stalled && <button type="button" disabled={busy} onClick={() => void online(table!.nudge(), () => {})}>Computer ziehen lassen</button>}</p>}
+          {large ? <Chooser displays={game.displays} market={game.market} mine={mine} active={myTake} busy={busy} display={display} card={market} canTakeAnimal={(id) => canAdopt(me, id)} room={!full} onDisplay={(i) => setDisplay(display === i ? null : i)} onCard={pressMarket} onEnlarge={setBig} onTake={() => act({ type: 'take', display: display!, card: market })} /> : <>
           <div className={`displays${myTake ? '' : ' idle'}`}>{game.displays.map((d, i) => <button type="button" key={i} disabled={!d.length || !myTake || busy} aria-pressed={display === i} aria-label={d.map((s) => STONE_NAME[s]).join(', ')}
             className={`display${display === i ? ' selected' : ''}${coach?.take?.display === i && display !== i ? ' hint' : ''}`} onClick={() => setDisplay(display === i ? null : i)}>
             {d.map((s, j) => <StoneArt key={j} stone={s} />)}</button>)}</div>
           {!game.market.length && <p className="wait">Alle Tiere sind vergeben.</p>}
           <div className="market" aria-label="Tierkarten zur Auswahl">{game.market.map((id) => <AnimalButton key={id} card={animal(id)} selected={(myTake && market === id) || reading === id} dim={!myTake || !canAdopt(me, id)} hint={coach?.take?.card === id && market !== id} onClick={() => pressMarket(id)} />)}</div>
           {myTake && <button type="button" className="primary wide" disabled={display === null || busy} onClick={() => act({ type: 'take', display: display!, card: market })}>
-            {display === null ? 'Wähle drei Steine' : market ? `Steine und ${animal(market).name} nehmen` : 'Nur die Steine nehmen'}</button>}
+            {display === null ? 'Wähle drei Steine' : market ? `Steine und ${animal(market).name} nehmen` : 'Nur die Steine nehmen'}</button>}</>}
         </section>}
       </div></div>
 
