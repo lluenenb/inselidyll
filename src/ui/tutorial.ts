@@ -24,17 +24,17 @@ export function tutorialGame(): Game {
   const g = newGame(1, 7);
   g.displays[0] = ['water', 'field', 'leaf'];
   g.displays[1] = ['wood', 'leaf', 'rock'];
-  g.market = ['frog', 'squirrel', 'owl', 'stork', 'ibex'];
-  g.deck = ['hare', 'beaver'];
+  g.market = ['frog', 'squirrel', 'koala', 'raccoon', 'llama'];
+  g.deck = ['hare', 'bear'];
   return g;
 }
 
 export const STEPS: Step[] = [
   { text: 'Das ist deine Insel. Zieh über das Meer oder die Wiese, um sie zu drehen, und zoome mit zwei Fingern oder dem Mausrad.', button: 'Weiter' },
-  { text: 'Jeder Zug beginnt mit drei Steinen. Wähle die markierte Gruppe und dazu den Frosch. Er sitzt auf Wasser und braucht Blumen daneben.', ...taking(0, 'frog') },
+  { text: 'Jeder Zug beginnt mit drei Steinen. Wähle die markierte Gruppe und dazu den Frosch. Er sitzt auf Wasser und braucht einen kleinen Baum daneben.', ...taking(0, 'frog') },
   { text: 'Jetzt wird gebaut. Tippe auf einen weißen Kreis, um das Wasser zu setzen. Du kannst den Stein auch dorthin ziehen.', allow: placing('water') },
-  { text: 'Setze die Blumen direkt neben das Wasser.', allow: placing('field', (c, g) => NEIGHBORS[c].some((n) => top(g, n) === 'water')) },
-  { text: 'Fertig ist der Lebensraum! Die Krone darfst du frei setzen. Allein ergibt sie einen kleinen Baum der Höhe 1.', allow: placing('leaf') },
+  { text: 'Setze die Krone direkt neben das Wasser. Allein am Boden ist sie ein kleiner Baum der Höhe 1.', allow: placing('leaf', (c, g) => NEIGHBORS[c].some((n) => top(g, n) === 'water')) },
+  { text: 'Fertig ist der Lebensraum! Die Blumen darfst du frei setzen. Sie bringen Punkte, sobald ein zweites Blumenfeld daneben liegt.', allow: placing('field') },
   { text: 'Der Frosch leuchtet, weil er einziehen kann. Tippe unten auf den Frosch und dann auf das orange markierte Wasser.', allow: (a) => a.type === 'settle' },
   { text: 'Je öfter ein Tier einzieht, desto mehr Punkte bringt seine Karte. Sein Feld ist ab jetzt gesperrt. Beende den Zug.', allow: finish },
   { text: 'Nimm nun die markierte Gruppe, diesmal ohne Tierkarte.', ...taking(1, null) },

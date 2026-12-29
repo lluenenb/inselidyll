@@ -27,7 +27,7 @@ describe('Steine verschieben', () => {
     expect(withoutStep(g, 0, as, 1)!.actions).toEqual([place(0, 3)]);
   });
   it('ein Stein bleibt, solange ein Tier ihn braucht; das Tier selbst lässt sich lösen', () => {
-    const g = start(['water', 'field', 'rock'], 'frog');
+    const g = start(['water', 'leaf', 'rock'], 'frog');
     const as: Action[] = [place(0, 10), place(0, 11), { type: 'settle', card: 'frog', cell: 10 }];
     expect(run(g, as)).not.toBeNull();
     expect(withoutStep(g, 0, as, 1)).toBeNull();

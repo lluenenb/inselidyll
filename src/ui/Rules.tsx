@@ -6,11 +6,11 @@ import { StoneArt } from './icons';
 import { Modal } from './Modal';
 
 const ROWS: { stones: Stone[]; name: string; build: string; points: string }[] = [
-  { stones: ['wood', 'leaf'], name: 'Bäume', build: 'Eine Krone auf 0 bis 2 Stämme. Stämme ohne Krone zählen nicht.', points: 'Höhe 1, 2, 3: 1, 4, 8 Punkte' },
-  { stones: ['rock'], name: 'Berge', build: 'Bis zu drei graue Steine stapeln. Zählt nur neben einem anderen Berg.', points: 'Höhe 1, 2, 3: 2, 4, 8 Punkte' },
-  { stones: ['water'], name: 'Wasser', build: 'Nur am Boden. Nur der längste Fluss zählt: der kürzeste Weg zwischen seinen zwei entferntesten Enden.', points: 'Länge 2, 3, 4, 5, 6: 2, 5, 8, 11, 15 Punkte, danach je 3 mehr' },
-  { stones: ['field'], name: 'Blumenfelder', build: 'Nur am Boden. Jede zusammenhängende Gruppe zählt einzeln.', points: 'Gruppe aus 2, 3, ab 4: 3, 6, 8 Punkte' },
-  { stones: ['house'], name: 'Gebäude', build: 'Rot auf Stamm, Berg oder Rot. Ein roter Stein allein am Boden zählt noch nicht. Punkte gibt es für verschiedene Landschaften ringsum.', points: '3, 4, 5 verschiedene: 4, 6, 8 Punkte' },
+  { stones: ['wood', 'leaf'], name: 'Bäume', build: 'Eine Krone auf 0 bis 2 Stämme. Stämme ohne Krone zählen nicht.', points: 'Höhe 1, 2, 3: 1, 3, 7 Punkte' },
+  { stones: ['rock'], name: 'Berge', build: 'Bis zu drei graue Steine stapeln. Zählt nur neben einem anderen Berg.', points: 'Höhe 1, 2, 3: 1, 3, 7 Punkte' },
+  { stones: ['water'], name: 'Wasser', build: 'Nur am Boden. Nur deine größte zusammenhängende Wasserfläche zählt.', points: '2, 3, 4, 5, 6 Felder: 2, 5, 8, 11, 15 Punkte, danach je 4 mehr' },
+  { stones: ['field'], name: 'Blumenfelder', build: 'Nur am Boden. Jede zusammenhängende Gruppe ab zwei Feldern zählt einzeln, größere bringen nicht mehr.', points: 'Je Gruppe 5 Punkte' },
+  { stones: ['house'], name: 'Gebäude', build: 'Rot auf Stamm, Berg oder Rot. Ein roter Stein allein am Boden zählt noch nicht. Ringsum müssen mindestens drei verschiedene Steinarten oben liegen: Krone, Stamm, Berg, Blumen, Rot oder Wasser.', points: 'Je Gebäude 5 Punkte' },
 ];
 
 export function Rules({ onClose }: { onClose: () => void }) {

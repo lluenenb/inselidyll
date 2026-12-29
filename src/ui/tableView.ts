@@ -12,4 +12,4 @@ export interface Table {
   again(): Promise<void>;
 }
 /** Jede Person bekommt ein Tier als Zeichen. */
-export const AVATARS = ['frog', 'squirrel', 'owl', 'hare', 'kingfisher'];
+export const AVATARS = ['frog', 'squirrel', 'raccoon', 'hare', 'kingfisher'];

@@ -16,39 +16,66 @@ export interface AnimalCard {
 const at = (q: number, r: number, kind: Kind, height?: number): PatternCell => ({ q, r, kind, height });
 
 export const ANIMALS: AnimalCard[] = [
-  { id: 'frog', name: 'Frosch', habitat: 'Wasser neben Blumen', pattern: [at(0, 0, 'water'), at(1, 0, 'field')], points: [2, 5, 9, 14] },
-  { id: 'hare', name: 'Feldhase', habitat: 'Blumen neben **Baum 1**', pattern: [at(0, 0, 'field'), at(1, 0, 'tree', 1)], points: [2, 5, 9, 14] },
+  { id: 'duck', name: 'Ente', habitat: 'Wasser neben Gebäude', pattern: [at(0, 0, 'water'), at(1, 0, 'building')], points: [2, 4, 8, 13] },
+  { id: 'penguin', name: 'Pinguin', habitat: '**Berg 1**, versetzt zwischen zwei Wasserfeldern', pattern: [at(0, 0, 'mountain', 1), at(-1, 0, 'water'), at(1, -1, 'water')], points: [4, 10, 16] },
+  { id: 'mouse', name: 'Maus', habitat: 'Gebäude, versetzt zwischen zwei Blumenfeldern', pattern: [at(0, 0, 'building'), at(-1, 0, 'field'), at(1, -1, 'field')], points: [5, 10, 17] },
+  { id: 'flamingo', name: 'Flamingo', habitat: 'Wasser mit zwei Blumenfeldern, alle drei berühren sich', pattern: [at(0, 0, 'water'), at(1, 0, 'field'), at(0, 1, 'field')], points: [4, 10, 16] },
+  { id: 'ray', name: 'Rochen', habitat: 'Wasser mit zweimal **Berg 1**, alle drei berühren sich', pattern: [at(0, 0, 'water'), at(1, 0, 'mountain', 1), at(0, 1, 'mountain', 1)], points: [4, 10, 16] },
+  { id: 'fennec', name: 'Wüstenfuchs', habitat: '**Berg 1** am Ende einer Reihe, daneben **Berg 1**, dann Blumen', pattern: [at(0, 0, 'mountain', 1), at(1, 0, 'mountain', 1), at(2, 0, 'field')], points: [4, 9, 16] },
+  { id: 'koala', name: 'Koala', habitat: '**Baum 2** neben **Baum 1**', pattern: [at(0, 0, 'tree', 2), at(1, 0, 'tree', 1)], points: [3, 6, 10, 15] },
+  { id: 'hare', name: 'Kaninchen', habitat: '**Baum 1** am Ende einer Reihe, daneben **Baum 1**, dann Gebäude', pattern: [at(0, 0, 'tree', 1), at(1, 0, 'tree', 1), at(2, 0, 'building')], points: [5, 10, 17] },
+  { id: 'squirrel', name: 'Eichhörnchen', habitat: 'Gebäude neben **Baum 3**', pattern: [at(0, 0, 'building'), at(1, 0, 'tree', 3)], points: [4, 9, 15] },
+  { id: 'meerkat', name: 'Erdmännchen', habitat: '**Berg 1** neben Blumen', pattern: [at(0, 0, 'mountain', 1), at(1, 0, 'field')], points: [2, 5, 9, 14] },
+  { id: 'raven', name: 'Rabe', habitat: 'Blumen, versetzt zwischen zwei Gebäuden', pattern: [at(0, 0, 'field'), at(-1, 0, 'building'), at(1, -1, 'building')], points: [4, 9] },
+  { id: 'kingfisher', name: 'Eisvogel', habitat: '**Baum 3**, versetzt zwischen zwei Wasserfeldern', pattern: [at(0, 0, 'tree', 3), at(-1, 0, 'water'), at(1, -1, 'water')], points: [5, 11, 18] },
+  { id: 'hedgehog', name: 'Igel', habitat: 'Gebäude mit zweimal **Baum 2**, alle drei berühren sich', pattern: [at(0, 0, 'building'), at(1, 0, 'tree', 2), at(0, 1, 'tree', 2)], points: [5, 12] },
+  { id: 'bumblebee', name: 'Hummel', habitat: '**Baum 2** mit drei Blumenfeldern im Bogen darum', pattern: [at(0, 0, 'tree', 2), at(1, 0, 'field'), at(0, 1, 'field'), at(-1, 1, 'field')], points: [8, 18] },
+  { id: 'boar', name: 'Wildschwein', habitat: '**Baum 2** neben Gebäude', pattern: [at(0, 0, 'tree', 2), at(1, 0, 'building')], points: [4, 8, 13] },
+  { id: 'bat', name: 'Fledermaus', habitat: '**Berg 1** neben **Baum 3**', pattern: [at(0, 0, 'mountain', 1), at(1, 0, 'tree', 3)], points: [3, 6, 10, 15] },
+  { id: 'bear', name: 'Bär', habitat: '**Baum 1** mit zweimal **Berg 2**, alle drei berühren sich', pattern: [at(0, 0, 'tree', 1), at(1, 0, 'mountain', 2), at(0, 1, 'mountain', 2)], points: [5, 11] },
+  { id: 'otter', name: 'Otter', habitat: 'Wasser am Ende einer Reihe, daneben **Baum 1**, dann **Baum 1**', pattern: [at(0, 0, 'water'), at(1, 0, 'tree', 1), at(2, 0, 'tree', 1)], points: [5, 10, 16] },
+  { id: 'gecko', name: 'Gecko', habitat: 'Gebäude am Ende einer Reihe, daneben Blumen, dann Blumen', pattern: [at(0, 0, 'building'), at(1, 0, 'field'), at(2, 0, 'field')], points: [5, 10, 16] },
+  { id: 'llama', name: 'Lama', habitat: 'Blumen am Ende einer Reihe, daneben Blumen, dann **Berg 2**', pattern: [at(0, 0, 'field'), at(1, 0, 'field'), at(2, 0, 'mountain', 2)], points: [5, 12] },
+  { id: 'icewolf', name: 'Polarwolf', habitat: 'Blumen, versetzt zwischen **Baum 2** und **Baum 2**', pattern: [at(0, 0, 'field'), at(-1, 0, 'tree', 2), at(1, -1, 'tree', 2)], points: [5, 10, 17] },
+  { id: 'ladybird', name: 'Marienkäfer', habitat: 'Blumen neben **Baum 1**', pattern: [at(0, 0, 'field'), at(1, 0, 'tree', 1)], points: [2, 5, 8, 12, 17] },
+  { id: 'frog', name: 'Frosch', habitat: 'Wasser neben **Baum 1**', pattern: [at(0, 0, 'water'), at(1, 0, 'tree', 1)], points: [2, 4, 6, 10, 15] },
+  { id: 'peacock', name: 'Pfau', habitat: 'Gebäude, versetzt zwischen zwei Wasserfeldern', pattern: [at(0, 0, 'building'), at(-1, 0, 'water'), at(1, -1, 'water')], points: [5, 10, 17] },
+  { id: 'crocodile', name: 'Krokodil', habitat: 'Wasser am Ende einer Reihe, daneben Wasser, dann **Baum 3**', pattern: [at(0, 0, 'water'), at(1, 0, 'water'), at(2, 0, 'tree', 3)], points: [4, 9, 15] },
+  { id: 'panther', name: 'Schwarzer Panther', habitat: 'Blumen am Ende einer Reihe, daneben **Baum 2**, dann **Baum 2**', pattern: [at(0, 0, 'field'), at(1, 0, 'tree', 2), at(2, 0, 'tree', 2)], points: [5, 11] },
+  { id: 'parrot', name: 'Papagei', habitat: '**Baum 2** mit zwei Wasserfeldern, alle drei berühren sich', pattern: [at(0, 0, 'tree', 2), at(1, 0, 'water'), at(0, 1, 'water')], points: [4, 9, 14] },
+  { id: 'snowmonkey', name: 'Schneeaffe', habitat: '**Berg 2** mit zwei Wasserfeldern, alle drei berühren sich', pattern: [at(0, 0, 'mountain', 2), at(1, 0, 'water'), at(0, 1, 'water')], points: [5, 11] },
+  { id: 'trout', name: 'Forelle', habitat: 'Wasser neben **Berg 3**', pattern: [at(0, 0, 'water'), at(1, 0, 'mountain', 3)], points: [3, 6, 10, 16] },
+  { id: 'raccoon', name: 'Waschbär', habitat: 'Blumen mit drei Wasserfeldern im Bogen darum', pattern: [at(0, 0, 'field'), at(1, 0, 'water'), at(0, 1, 'water'), at(-1, 1, 'water')], points: [6, 12] },
+  { id: 'wolf', name: 'Wolf', habitat: '**Baum 3** mit zwei Blumenfeldern, alle drei berühren sich', pattern: [at(0, 0, 'tree', 3), at(1, 0, 'field'), at(0, 1, 'field')], points: [4, 10, 16] },
+  { id: 'vulture', name: 'Geier', habitat: '**Berg 3** neben Blumen', pattern: [at(0, 0, 'mountain', 3), at(1, 0, 'field')], points: [5, 11] },
+];
+
+/** Frühere Tiere: kommen nicht mehr ins Spiel, damit begonnene Partien aber zu Ende gespielt werden können. */
+const RETIRED: AnimalCard[] = [
   { id: 'beaver', name: 'Biber', habitat: 'Wasser mit **Baum 1** und **Baum 2**, alle drei berühren sich', pattern: [at(0, 0, 'water'), at(1, 0, 'tree', 2), at(0, 1, 'tree', 1)], points: [5, 11, 18] },
-  { id: 'kingfisher', name: 'Eisvogel', habitat: 'Wasser zwischen Wasser und **Baum 2**, in einer Linie', pattern: [at(0, 0, 'water'), at(-1, 0, 'water'), at(1, 0, 'tree', 2)], points: [5, 11, 18] },
   { id: 'marmot', name: 'Murmeltier', habitat: '**Berg 1** genau zwischen zwei Blumenfeldern', pattern: [at(0, 0, 'mountain', 1), at(-1, 0, 'field'), at(1, 0, 'field')], points: [5, 12, 20] },
-  { id: 'squirrel', name: 'Eichhörnchen', habitat: '**Baum 2** neben Blumen', pattern: [at(0, 0, 'tree', 2), at(1, 0, 'field')], points: [4, 9, 15] },
   { id: 'stork', name: 'Storch', habitat: 'Gebäude neben Wasser', pattern: [at(0, 0, 'building'), at(1, 0, 'water')], points: [4, 9, 15] },
-  { id: 'bat', name: 'Fledermaus', habitat: 'Gebäude neben **Baum 2**', pattern: [at(0, 0, 'building'), at(1, 0, 'tree', 2)], points: [5, 11, 18] },
   { id: 'ibex', name: 'Steinbock', habitat: '**Berg 3** neben **Berg 1**', pattern: [at(0, 0, 'mountain', 3), at(1, 0, 'mountain', 1)], points: [8, 18] },
   { id: 'owl', name: 'Uhu', habitat: '**Baum 3** neben **Berg 2**', pattern: [at(0, 0, 'tree', 3), at(1, 0, 'mountain', 2)], points: [9, 20] },
-  { id: 'hedgehog', name: 'Igel', habitat: '**Baum 1** neben Blumen', pattern: [at(0, 0, 'tree', 1), at(1, 0, 'field')], points: [2, 5, 9, 14] },
-  { id: 'otter', name: 'Otter', habitat: 'Wasser neben **Berg 1**', pattern: [at(0, 0, 'water'), at(1, 0, 'mountain', 1)], points: [3, 6, 10] },
   { id: 'bee', name: 'Biene', habitat: '**Baum 1**, versetzt zwischen zwei Blumenfeldern', pattern: [at(0, 0, 'tree', 1), at(-1, 0, 'field'), at(1, -1, 'field')], points: [4, 9, 15] },
   { id: 'swan', name: 'Schwan', habitat: 'Wasser, versetzt zwischen Wasser und Blumen', pattern: [at(0, 0, 'water'), at(-1, 0, 'water'), at(1, -1, 'field')], points: [4, 9, 15] },
   { id: 'fox', name: 'Fuchs', habitat: '**Baum 2**, versetzt zwischen Blumen und **Berg 1**', pattern: [at(0, 0, 'tree', 2), at(-1, 0, 'field'), at(1, -1, 'mountain', 1)], points: [6, 13, 21] },
   { id: 'cat', name: 'Katze', habitat: 'Gebäude mit Blumen und **Baum 1**, alle drei berühren sich', pattern: [at(0, 0, 'building'), at(1, 0, 'field'), at(0, 1, 'tree', 1)], points: [6, 13, 21] },
-  { id: 'bear', name: 'Bär', habitat: '**Berg 2** neben **Baum 2**', pattern: [at(0, 0, 'mountain', 2), at(1, 0, 'tree', 2)], points: [6, 13, 21] },
   { id: 'eagle', name: 'Adler', habitat: '**Berg 3** neben Wasser', pattern: [at(0, 0, 'mountain', 3), at(1, 0, 'water')], points: [8, 18] },
   { id: 'woodpecker', name: 'Specht', habitat: '**Baum 3** neben **Baum 1**', pattern: [at(0, 0, 'tree', 3), at(1, 0, 'tree', 1)], points: [8, 18] },
   { id: 'deer', name: 'Reh', habitat: 'Blumen zwischen **Baum 2** und **Baum 2**, in einer Linie', pattern: [at(0, 0, 'field'), at(-1, 0, 'tree', 2), at(1, 0, 'tree', 2)], points: [10, 22] },
   { id: 'dragonfly', name: 'Libelle', habitat: 'Blumen neben Wasser', pattern: [at(0, 0, 'field'), at(1, 0, 'water')], points: [2, 5, 9, 14] },
-  { id: 'duck', name: 'Ente', habitat: 'Wasser mit Blumen und **Baum 1**, alle drei berühren sich', pattern: [at(0, 0, 'water'), at(1, 0, 'field'), at(0, 1, 'tree', 1)], points: [4, 9, 15] },
   { id: 'turtle', name: 'Schildkröte', habitat: '**Berg 1** neben Wasser', pattern: [at(0, 0, 'mountain', 1), at(1, 0, 'water')], points: [3, 6, 10] },
   { id: 'butterfly', name: 'Schmetterling', habitat: 'Blumen, versetzt zwischen Blumen und **Baum 1**', pattern: [at(0, 0, 'field'), at(-1, 0, 'field'), at(1, -1, 'tree', 1)], points: [4, 9, 15] },
   { id: 'badger', name: 'Dachs', habitat: '**Baum 2** neben **Baum 1**', pattern: [at(0, 0, 'tree', 2), at(1, 0, 'tree', 1)], points: [4, 9, 15] },
-  { id: 'wolf', name: 'Wolf', habitat: '**Baum 2**, versetzt zwischen **Baum 2** und **Berg 1**', pattern: [at(0, 0, 'tree', 2), at(-1, 0, 'tree', 2), at(1, -1, 'mountain', 1)], points: [8, 17, 27] },
   { id: 'hen', name: 'Huhn', habitat: 'Blumen, versetzt zwischen Blumen und Gebäude', pattern: [at(0, 0, 'field'), at(-1, 0, 'field'), at(1, -1, 'building')], points: [5, 11, 18] },
   { id: 'swallow', name: 'Schwalbe', habitat: 'Gebäude neben **Berg 1**', pattern: [at(0, 0, 'building'), at(1, 0, 'mountain', 1)], points: [4, 9, 15] },
   { id: 'sheep', name: 'Schaf', habitat: 'Blumen zwischen Blumen und **Berg 1**, in einer Linie', pattern: [at(0, 0, 'field'), at(-1, 0, 'field'), at(1, 0, 'mountain', 1)], points: [4, 9, 15] },
   { id: 'lynx', name: 'Luchs', habitat: '**Berg 2** mit **Berg 1** und **Baum 1**, alle drei berühren sich', pattern: [at(0, 0, 'mountain', 2), at(1, 0, 'mountain', 1), at(0, 1, 'tree', 1)], points: [7, 15, 24] },
 ];
+const KNOWN = [...ANIMALS, ...RETIRED];
 
-const byId = new Map(ANIMALS.map((a) => [a.id, a]));
+const byId = new Map(KNOWN.map((a) => [a.id, a]));
 export const animal = (id: string): AnimalCard => {
   const a = byId.get(id);
   if (!a) throw new Error(`Unbekannte Tierkarte: ${id}`);
@@ -56,7 +83,7 @@ export const animal = (id: string): AnimalCard => {
 };
 
 /** Je Karte und Ankerfeld alle Lagen, die ganz auf dem Brett liegen (einmalig vorberechnet). */
-const layouts = new Map(ANIMALS.map((a) => {
+const layouts = new Map(KNOWN.map((a) => {
   const turned = orientations(a.pattern);
   return [a.id, HEXES.map(({ q, r }) =>
     turned.map((l) => l.map((h) => cellAt(q + h.q, r + h.r))).filter((l) => !l.includes(-1)))];

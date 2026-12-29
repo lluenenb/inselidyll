@@ -5,7 +5,7 @@ React, TypeScript, Three.js, Vite.
 
 ## Stand
 
-Solo-Version mit Tutorial und Online-Räume für 2 bis 5 Personen mit Einladungslink, nacheinander mit Zuschauen oder nebeneinander. 30 Tierarten, Tagesverlauf, gespeicherter Spielstand.
+Solo-Version mit Tutorial und Online-Räume für 2 bis 5 Personen mit Einladungslink, nacheinander mit Zuschauen oder nebeneinander. 32 Tierarten, Tagesverlauf, gespeicherter Spielstand.
 "Zusammen spielen" erscheint nur, wenn beim Bauen die Supabase-Adresse gesetzt ist.
 
 ## Starten

@@ -3,7 +3,7 @@ import { cellAt, HEXES, NEIGHBORS } from './board';
 import { ANIMALS, animal, habitats } from './animals';
 import { botFinish, botTurn } from './bot';
 import { apply, canTake, emptyBoard, freeCells, newGame, score, type Game } from './game';
-import { canPlace, longestRiver, riverPoints, scoreLandscape, STONE_COUNTS, type Cell, type Stone } from './landscape';
+import { canPlace, largestWater, riverPoints, scoreLandscape, STONE_COUNTS, type Cell, type Stone } from './landscape';
 
 const board = (stacks: [q: number, r: number, ...s: Stone[]][]): Cell[] => {
   const b = emptyBoard();
@@ -47,55 +47,57 @@ describe('Bauregeln', () => {
 });
 
 describe('Wertung', () => {
-  it('Bäume 1/4/8, kahle Stämme 0', () => {
-    expect(scoreLandscape(board([[0, 0, 'leaf'], [1, 0, 'wood', 'leaf'], [2, 0, 'wood', 'wood', 'leaf'], [-3, 0, 'wood', 'wood']])).tree).toBe(13);
+  it('Bäume 1/3/7, kahle Stämme 0', () => {
+    expect(scoreLandscape(board([[0, 0, 'leaf'], [1, 0, 'wood', 'leaf'], [2, 0, 'wood', 'wood', 'leaf'], [-3, 0, 'wood', 'wood']])).tree).toBe(11);
   });
   it('Berge nur neben Bergen', () => {
     expect(scoreLandscape(board([[0, 0, 'rock', 'rock', 'rock']])).mountain).toBe(0);
-    expect(scoreLandscape(board([[0, 0, 'rock', 'rock', 'rock'], [1, 0, 'rock']])).mountain).toBe(10);
+    expect(scoreLandscape(board([[0, 0, 'rock', 'rock', 'rock'], [1, 0, 'rock']])).mountain).toBe(8);
   });
-  it('Fluss zählt den kürzesten Weg zwischen den Enden', () => {
-    expect(longestRiver(board([[0, 0, 'water'], [1, 0, 'water'], [0, 1, 'water']]))).toBe(2);
-    expect(longestRiver(board([[-3, 0, 'water'], [-2, 0, 'water'], [-1, 0, 'water'], [0, 0, 'water']]))).toBe(4);
-    expect([1, 2, 6, 7, 8].map(riverPoints)).toEqual([0, 2, 15, 18, 21]);
+  it('Wasser zählt nach Größe der zusammenhängenden Fläche', () => {
+    expect(largestWater(board([[0, 0, 'water'], [1, 0, 'water'], [0, 1, 'water']]))).toBe(3);
+    expect(largestWater(board([]))).toBe(0);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 15, 23].map(riverPoints)).toEqual([0, 2, 5, 8, 11, 15, 19, 23, 51, 83]);
   });
-  it('nur der längste Fluss zählt', () => {
+  it('nur die größte Wasserfläche zählt', () => {
     expect(scoreLandscape(board([[-3, 0, 'water'], [-2, 0, 'water'], [0, 0, 'water'], [1, 0, 'water'], [2, 0, 'water']])).water).toBe(5);
   });
-  it('Feldgruppen 3/6/8', () => {
-    expect(scoreLandscape(board([[-3, 0, 'field'], [-2, 0, 'field'], [0, 0, 'field'], [1, 0, 'field'], [2, 0, 'field'], [0, -2, 'field']])).field).toBe(9);
+  it('Je Blumengruppe ab zwei Feldern 5', () => {
+    expect(scoreLandscape(board([[-3, 0, 'field'], [-2, 0, 'field'], [0, 0, 'field'], [1, 0, 'field'], [2, 0, 'field'], [0, -2, 'field']])).field).toBe(10);
   });
   it('Gebäude brauchen 3 verschiedene Nachbarn und Höhe 2', () => {
     const around: [number, number, ...Stone[]][] = [[1, 0, 'water'], [-1, 0, 'field'], [0, 1, 'leaf']];
-    expect(scoreLandscape(board([[0, 0, 'rock', 'house'], ...around])).building).toBe(4);
+    expect(scoreLandscape(board([[0, 0, 'rock', 'house'], ...around])).building).toBe(5);
     expect(scoreLandscape(board([[0, 0, 'house'], ...around])).building).toBe(0);
-    expect(scoreLandscape(board([[0, 0, 'rock', 'house'], ...around, [0, -1, 'rock'], [1, -1, 'house', 'house']])).building).toBe(8 + 4); // das zweite Gebäude hat selbst 3 Nachbarn
+    expect(scoreLandscape(board([[0, 0, 'rock', 'house'], [1, 0, 'leaf'], [-1, 0, 'wood']])).building).toBe(0);
+    expect(scoreLandscape(board([[0, 0, 'rock', 'house'], [1, 0, 'leaf'], [-1, 0, 'wood'], [0, 1, 'house']])).building).toBe(5); // Krone, Stamm und Rot sind drei Arten
+    expect(scoreLandscape(board([[0, 0, 'rock', 'house'], ...around, [0, -1, 'rock'], [1, -1, 'house', 'house']])).building).toBe(5 + 5); // das zweite Gebäude hat selbst 3 Nachbarn
   });
 });
 
 describe('Lebensräume', () => {
-  it('30 Tiere mit eindeutigen Lebensräumen, manche teilen sich eine Landschaft', () => {
-    expect(ANIMALS).toHaveLength(30);
-    expect(new Set(ANIMALS.map((a) => JSON.stringify(a.pattern))).size).toBe(30);
-    const pond = board([[0, 0, 'water'], [1, 0, 'field']]);
+  it('32 Tiere mit eindeutigen Lebensräumen, manche teilen sich eine Landschaft', () => {
+    expect(ANIMALS).toHaveLength(32);
+    expect(new Set(ANIMALS.map((a) => JSON.stringify(a.pattern))).size).toBe(32);
+    const pond = board([[0, 0, 'water'], [1, 0, 'leaf']]);
     expect(habitats(pond, animal('frog'))).toEqual([cellAt(0, 0)]);
-    expect(habitats(pond, animal('dragonfly'))).toEqual([cellAt(1, 0)]);
+    expect(habitats(board([[0, 0, 'leaf'], [1, 0, 'field']]), animal('ladybird'))).toEqual([cellAt(1, 0)]);
   });
   it('versetzt ist weder Reihe noch Dreieck', () => {
-    expect(habitats(board([[0, 0, 'leaf'], [-1, 0, 'field'], [1, -1, 'field']]), animal('bee'))).toHaveLength(1);
-    expect(habitats(board([[0, 0, 'leaf'], [-1, 0, 'field'], [1, 0, 'field']]), animal('bee'))).toHaveLength(0);
-    expect(habitats(board([[0, 0, 'leaf'], [1, 0, 'field'], [0, 1, 'field']]), animal('bee'))).toHaveLength(0);
+    const maus = (q: number, r: number, p: number, t: number) => habitats(board([[0, 0, 'rock', 'house'], [q, r, 'field'], [p, t, 'field']]), animal('mouse'));
+    expect(maus(-1, 0, 1, -1)).toHaveLength(1);
+    expect(maus(-1, 0, 1, 0)).toHaveLength(0);
+    expect(maus(1, 0, 0, 1)).toHaveLength(0);
   });
-  it('erkennt gedrehte Linien und verlangt genaue Höhe', () => {
-    const line = board([[0, 0, 'water'], [0, -1, 'water'], [0, 1, 'wood', 'leaf']]);
-    expect(habitats(line, animal('kingfisher'))).toEqual([cellAt(0, 0)]);
-    const bent = board([[0, 0, 'water'], [0, -1, 'water'], [1, 0, 'wood', 'leaf']]);
-    expect(habitats(bent, animal('kingfisher'))).toEqual([]);
-    expect(habitats(board([[0, 0, 'field'], [1, 0, 'wood', 'leaf']]), animal('hare'))).toEqual([]);
+  it('Reihen in jeder Richtung, das Tier sitzt am Ende, Höhen genau', () => {
+    expect(habitats(board([[0, 1, 'water'], [0, 0, 'water'], [0, -1, 'wood', 'wood', 'leaf']]), animal('crocodile'))).toEqual([cellAt(0, 1)]);
+    expect(habitats(board([[1, 0, 'water'], [0, 0, 'water'], [0, -1, 'wood', 'wood', 'leaf']]), animal('crocodile'))).toEqual([]);
+    expect(habitats(board([[0, 1, 'water'], [0, 0, 'water'], [0, -1, 'wood', 'leaf']]), animal('crocodile'))).toEqual([]);
+    expect(habitats(board([[0, 0, 'wood', 'leaf'], [1, 0, 'field']]), animal('ladybird'))).toEqual([]);
   });
-  it('Dreieck in beiden Spiegelungen', () => {
-    expect(habitats(board([[0, 0, 'water'], [1, 0, 'wood', 'leaf'], [0, 1, 'leaf']]), animal('beaver'))).toEqual([cellAt(0, 0)]);
-    expect(habitats(board([[0, 0, 'water'], [1, 0, 'leaf'], [0, 1, 'wood', 'leaf']]), animal('beaver'))).toEqual([cellAt(0, 0)]);
+  it('Raute: drei Felder im Bogen um das Tier', () => {
+    expect(habitats(board([[0, 0, 'field'], [1, 0, 'water'], [0, 1, 'water'], [-1, 1, 'water']]), animal('raccoon'))).toEqual([cellAt(0, 0)]);
+    expect(habitats(board([[0, 0, 'field'], [1, 0, 'water'], [0, 1, 'water'], [-1, 0, 'water']]), animal('raccoon'))).toEqual([]);
   });
   it('ein einzelner Lebensraum hat immer genau einen Platz für das Tier', () => {
     const stack = (k: string, h = 1): Stone[] => (k === 'tree' ? [...Array<Stone>(h - 1).fill('wood'), 'leaf'] : k === 'mountain' ? Array<Stone>(h).fill('rock') : k === 'building' ? ['rock', 'house'] : [k as Stone]);
@@ -129,7 +131,7 @@ describe('Ganze Partien', () => {
   });
   it('Karten: nie doppelt in der Auslage, jede Art nur einmal pro Person', () => {
     const g = newGame(5, 3);
-    expect(g.deck.length + g.market.length).toBe(60);
+    expect(g.deck.length + g.market.length).toBe(64);
     expect(new Set(g.market).size).toBe(5);
     const id = g.market[0];
     let h = apply(g, 0, { type: 'take', display: 0, card: id })!;
@@ -149,7 +151,7 @@ describe('Ganze Partien', () => {
     }
     expect(g.market).toHaveLength(5);
     expect(g.market.some((id) => first.includes(id))).toBe(false);
-    expect(g.deck.length + g.market.length).toBe(30);
+    expect(g.deck.length + g.market.length).toBe(32);
     const pick = g.market[2], next = apply(g, 0, { type: 'take', display: 0, card: pick })!;
     expect(next.market.filter((_, i) => i !== 2)).toEqual(g.market.filter((_, i) => i !== 2));
     expect(next.skipped).toBe(0);

@@ -35,7 +35,7 @@ function portrait(card: AnimalCard): THREE.Group {
   const [anchor, ...rest] = card.pattern;
   // Dreiecke stehen auf der Kante, Paare und Linien laufen schräg nach hinten.
   let turn = 2.62;
-  if (rest.length < 2 || rest.some((p) => p.q < 0)) {
+  if (rest.length < 3 && (rest.length < 2 || rest.every((p) => p.r === 0) || rest.some((p) => p.q < 0))) {
     const far = rest.reduce((a, b) => (rise(b) > rise(a) ? b : a));
     turn = (rise(far) > rise(anchor) ? far.q : -rest[0].q) > 0 ? 1.12 : -2.02;
   }

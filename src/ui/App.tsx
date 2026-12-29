@@ -15,11 +15,11 @@ import { tutorialGame } from './tutorial';
 function showcase() {
   const b = emptyBoard();
   const put = (q: number, r: number, stack: Stone[], animal: string | null = null) => { b[cellAt(q, r)] = { stack, animal }; };
-  put(-1, -2, ['rock', 'rock', 'rock'], 'ibex'); put(0, -2, ['rock', 'rock']); put(1, -2, ['wood', 'wood', 'leaf']); put(2, -2, ['wood', 'leaf']);
-  put(-2, -1, ['rock']); put(-1, -1, ['rock', 'rock']); put(0, -1, ['wood', 'wood', 'leaf'], 'owl'); put(1, -1, ['wood', 'leaf']); put(2, -1, ['leaf']);
+  put(-1, -2, ['rock', 'rock', 'rock'], 'vulture'); put(0, -2, ['rock', 'rock']); put(1, -2, ['wood', 'wood', 'leaf']); put(2, -2, ['wood', 'leaf']);
+  put(-2, -1, ['rock']); put(-1, -1, ['rock', 'rock']); put(0, -1, ['wood', 'wood', 'leaf'], 'wolf'); put(1, -1, ['wood', 'leaf']); put(2, -1, ['leaf']);
   put(-3, 0, ['wood', 'leaf']); put(-2, 0, ['water']); put(-1, 0, ['water'], 'kingfisher'); put(0, 0, ['wood', 'leaf']); put(1, 0, ['rock', 'house']); put(2, 0, ['field']);
-  put(-3, 1, ['leaf']); put(-2, 1, ['field']); put(-1, 1, ['water']); put(0, 1, ['water']); put(1, 1, ['field'], 'hare');
-  put(-3, 2, ['field']); put(-2, 2, ['wood', 'house'], 'stork'); put(-1, 2, ['leaf']); put(0, 2, ['water']);
+  put(-3, 1, ['leaf']); put(-2, 1, ['field']); put(-1, 1, ['water']); put(0, 1, ['water']); put(1, 1, ['field'], 'ladybird');
+  put(-3, 2, ['field']); put(-2, 2, ['wood', 'house'], 'peacock'); put(-1, 2, ['leaf']); put(0, 2, ['water']);
   return b;
 }
 
