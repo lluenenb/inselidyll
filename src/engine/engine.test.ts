@@ -144,7 +144,7 @@ describe('Ganze Partien', () => {
   });
   it('Karten: nie doppelt in der Auslage, jede Art nur einmal pro Person', () => {
     const g = newGame(5, 3);
-    expect(g.deck.length + g.market.length).toBe(64);
+    expect(g.deck.length + g.market.length).toBe(ANIMALS.length);
     expect(new Set(g.market).size).toBe(5);
     const id = g.market[0];
     let h = apply(g, 0, { type: 'take', display: 0, card: id })!;

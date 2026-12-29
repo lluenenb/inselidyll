@@ -1,3 +1,4 @@
+import './ui/size';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/fredoka/standard.css';
 import '@fontsource-variable/nunito/index.css';

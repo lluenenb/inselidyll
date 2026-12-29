@@ -20,7 +20,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
       <h3>Landschaften</h3>
       <PointsGrid />
       <h3>Tiere</h3>
-      <p>Orange umrandet ist der Platz des Tiers. Eine Zahl wie „Baum 2“ verlangt genau diese Höhe. Ein Gebäude darf auf Stamm, Berg oder Rot stehen. Muster darfst du drehen und spiegeln. Das Feld mit dem Tier ist danach gesperrt, die übrigen bleiben frei nutzbar.</p>
+      <p>Orange umrandet ist der Platz des Tiers. Eine Zahl wie „Baum 2“ verlangt genau diese Höhe. Der gestreifte Sockel heißt: Das Haus darf auf Holz, Stein oder Rot stehen. Jedes Tier gibt es nur einmal pro Partie. Muster darfst du drehen und spiegeln. Das Feld mit dem Tier ist danach gesperrt, die übrigen bleiben frei nutzbar.</p>
       <ul className="rules-animals">
         {ANIMALS.map((a) => <li key={a.id}><b>{a.name}</b><img src={cardImage(a.id)} alt="" width="480" height="320" /><p><Habitat text={a.habitat} /></p><span>{a.points.join(' / ')}</span></li>)}
       </ul>

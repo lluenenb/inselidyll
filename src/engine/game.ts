@@ -70,9 +70,8 @@ export function newGame(playerCount: number, seed: number, mode: Mode = 'overlap
   if (playerCount < 1 || playerCount > 5) throw new Error('1 bis 5 Personen');
   const random = rng(seed);
   const bag = shuffle((Object.keys(STONE_COUNTS) as Stone[]).flatMap((s) => Array<Stone>(STONE_COUNTS[s]).fill(s)), random);
-  // Ab vier Personen gibt es jedes Tier doppelt, damit die Karten bis zum Schluss reichen.
-  const copies = playerCount > 3 ? 2 : 1;
-  const deck = shuffle(Array.from({ length: copies }, () => ANIMALS.map((a) => a.id)).flat(), random);
+  // Jedes Tier gibt es nur einmal pro Partie, in zufälliger Reihenfolge.
+  const deck = shuffle(ANIMALS.map((a) => a.id), random);
   const market: string[] = [];
   while (market.length < MARKET_SIZE) market.push(draw(deck, market)!);
   return {

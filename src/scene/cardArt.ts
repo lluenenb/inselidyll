@@ -23,7 +23,7 @@ function habitat(card: AnimalCard): THREE.Group {
     const { x, z } = center(p);
     const cell = new THREE.Group();
     cell.position.set(x, 0, z);
-    cell.add(tileModel(), i === 0 ? occupiedModel(stones(p), card.id, 0.5) : stackModel(stones(p), 0.5 + i));
+    cell.add(tileModel(), i === 0 ? occupiedModel(stones(p), card.id, 0.5, true) : stackModel(stones(p), 0.5 + i, false, true));
     land.add(cell);
   });
   return land;
@@ -97,6 +97,7 @@ function picture(key: string, model: () => THREE.Object3D, w: number, h: number,
 const houseIcon = () => { const m = stoneModel('house', 1, true); m.rotation.y = 0.5; return m; };
 const STEEP = new THREE.Vector3(0.12, 1, 1).normalize();
 export const cardImage = (id: string) => picture(`karte-${id}`, () => habitat(animal(id)), 480, 320);
+export const bigCardImage = (id: string) => picture(`gross-${id}`, () => habitat(animal(id)), 900, 640);
 export const habitatImage = (id: string) => picture(`raum-${id}`, () => portrait(animal(id)), 210, 280, STEEP);
 export const animalImage = (id: string) => picture(`tier-${id}`, () => figure(id), 168, 168);
 type Spot = [q: number, r: number, ...stack: Stone[]];
@@ -113,7 +114,7 @@ export const landImage = (kind: Kind) => picture(`land-${kind}`, () => {
   spots.forEach(([q, r, ...stack], i) => {
     const { x, z } = center({ q, r }), cell = new THREE.Group();
     cell.position.set(x * apart, 0, z);
-    cell.add(tileModel(), stackModel(stack, 0.5 + (kind === 'building' ? 0 : i)));
+    cell.add(tileModel(), stackModel(stack, 0.5 + (kind === 'building' ? 0 : i), false, true));
     land.add(cell);
   });
   return land;

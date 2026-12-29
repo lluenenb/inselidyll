@@ -242,3 +242,30 @@ dialog::backdrop { background: #2f423866; }
 .pt.life { grid-template-columns: 48px 1fr; gap: 10px; text-align: left; align-items: center; } .pt.life img { width: 48px; height: 48px; }
 .menu > dialog { position: fixed; }
 .pt-water > h4 { justify-self: end; padding-right: 8px; } .pt-water > img { justify-self: start; }
+
+/* Einstellungen, große Karte, gestreifter Sockel */
+.menu > .gear { position: absolute; z-index: 2; top: 14px; left: 14px; pointer-events: auto; background: #fffaf0ee; color: var(--green); box-shadow: var(--shade); }
+.sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sizes button { display: grid; justify-items: center; align-content: end; gap: 4px; padding: 8px 4px 10px; font-size: 15px; background: var(--tint); border-color: transparent; } .sizes b { font-family: var(--display); font-weight: 600; line-height: 1.1; }
+.tip { margin-top: 9px; font-size: 15px; color: var(--soft); }
+.enlarge { padding: 0; border: 0; background: none; min-height: 0; border-radius: 18px; }
+.house-base { display: flex; align-items: center; gap: 7px; } .house-base i { flex: none; width: 22px; height: 16px; border-radius: 5px; background: repeating-linear-gradient(90deg, #e0685a 0 4px, #8f5f3c 4px 8px, #a3a7b4 8px 12px); }
+.big-card { display: grid; gap: 12px; font-size: 19px; line-height: 1.35; } .big-card img { display: block; width: 100%; height: auto; border-radius: 24px; background: linear-gradient(#cbe8f0, #f3f1df); } .big-card strong { font-weight: 800; }
+.big-card .card-points { gap: 8px; margin: 0; } .big-card .card-points i { min-width: 50px; font: 600 25px/46px var(--display); border-radius: 15px; }
+.seat.own span { font-weight: 800; } .seat.own b { animation: bump-own .35s; }
+@keyframes bump-own { 40% { transform: scale(1.35); } }
+
+/* Größere Bedienung. Gemessen werden .head und .base selbst, deshalb wachsen nur ihre Inhalte. */
+html[data-size=gross] { --z: 1.16; --z-bar: 1.1; } html[data-size=riesig] { --z: 1.32; --z-bar: 1.2; }
+.head > .bar { zoom: var(--z-bar, 1); }
+.head > :not(.bar), .notes > *, .base > *, .modal, .lobby-box, .menu-nav, .banner, .bubble, .finale > .caption, .finale > .skip { zoom: var(--z, 1); }
+html:not([data-size=normal]) .market, html:not([data-size=normal]) .mine { display: flex; justify-content: safe center; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; padding: 10px 8px 3px 2px; margin-top: -10px; }
+html:not([data-size=normal]) .animal { flex: 0 0 72px; touch-action: pan-x; } html:not([data-size=normal]) .animal img { max-height: 80px; }
+html:not([data-size=normal]) .display { flex-direction: column; flex-wrap: nowrap; align-items: center; min-width: 0; } html:not([data-size=normal]) .display .stone { width: 36px; height: 28px; }
+html:not([data-size=normal]) .shelf.line { gap: 5px; padding: 10px; height: 100px; } html:not([data-size=normal]) .shelf.line .round { width: 44px; height: 44px; } html:not([data-size=normal]) .piece { font-size: 13px; min-height: 76px; } html:not([data-size=normal]) .piece .stone { width: 50px; height: 46px; }
+.card-points { flex-wrap: wrap; } .modal > header h2 { min-width: 0; overflow-wrap: anywhere; }
+html[data-size=gross] .modal > header h2 { font-size: 27px; } html[data-size=riesig] .modal > header h2 { font-size: 23px; }
+html[data-size=gross] .big-card .card-points i { min-width: 44px; } html[data-size=riesig] .big-card .card-points { gap: 6px; } html[data-size=riesig] .big-card .card-points i { min-width: 40px; font-size: 22px; line-height: 40px; }
+html[data-size=gross] .popup { grid-template-columns: 112px 1fr; } html[data-size=riesig] .popup { grid-template-columns: 92px 1fr; gap: 9px; } html[data-size=riesig] .popup h2 { font-size: 17px; padding-right: 26px; } html[data-size=riesig] .popup .card-points { gap: 3px; } html[data-size=riesig] .popup .card-points i { min-width: 25px; }
+html[data-size=riesig] .shelf.line { gap: 3px; padding: 7px; } html[data-size=riesig] .shelf.line .round { width: 36px; min-width: 0; height: 40px; min-height: 40px; padding: 0; } html[data-size=riesig] .piece { min-width: 0; padding-inline: 0; font-size: 12.5px; } html[data-size=riesig] .piece .stone { width: 44px; height: 42px; }
+html[data-size=riesig] .market .animal { flex-basis: 64px; }

@@ -1,23 +1,48 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, useRef, type PointerEvent, type ReactNode } from 'react';
 import type { AnimalCard } from '../engine/animals';
-import { cardImage, habitatImage } from '../scene/cardArt';
+import { bigCardImage, cardImage, habitatImage } from '../scene/cardArt';
+import { Modal } from './Modal';
+
+/** Öffnet eine Tierkarte in voller Größe. */
+export const EnlargeCard = createContext<(id: string) => void>(() => {});
+const HOLD_MS = 420;
+
+const hasHouse = (card: AnimalCard) => card.pattern.some((p) => p.kind === 'building');
+/** Erklärt den gestreiften Sockel, sobald eine Karte ein Haus zeigt. */
+const HouseBase = () => <p className="house-base"><i aria-hidden="true" />Haus auf Holz, Stein oder Rot</p>;
 
 /** Lebensraum in Worten, genaue Höhen fett. */
 export const Habitat = ({ text }: { text: string }) => <>{text.split('**').map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t))}</>;
 
 /** Aufgeklappte Tierkarte über der Ablage. */
 export function CardPopup({ card, placed, note, onClose }: { card: AnimalCard; placed?: number; note?: ReactNode; onClose: () => void }) {
+  const enlarge = useContext(EnlargeCard);
   return (
     <div className="popup" role="status">
-      <img src={cardImage(card.id)} alt="" width="480" height="320" />
+      <button type="button" className="enlarge" aria-label={`${card.name} groß ansehen`} onClick={() => enlarge(card.id)}><img src={cardImage(card.id)} alt="" width="480" height="320" /></button>
       <div>
         <h2>{card.name}</h2>
         <p><Habitat text={card.habitat} /></p>
         <p className="card-points" aria-label={`Punkte: ${card.points.join(', ')}`}>{card.points.map((p, i) => <i key={p} className={i < (placed ?? 0) ? 'on' : ''}>{p}</i>)}</p>
+        {hasHouse(card) && <HouseBase />}
         {note && <p className="popup-note">{note}</p>}
       </div>
       <button type="button" className="close" aria-label="Karte schließen" onClick={onClose}>✕</button>
     </div>
+  );
+}
+
+/** Tierkarte in voller Größe. */
+export function BigCard({ card, placed, onClose }: { card: AnimalCard; placed?: number; onClose: () => void }) {
+  return (
+    <Modal title={card.name} onClose={onClose}>
+      <div className="big-card">
+        <img src={bigCardImage(card.id)} alt="" width="900" height="640" />
+        <p><Habitat text={card.habitat} /></p>
+        {hasHouse(card) && <HouseBase />}
+        <p className="card-points" aria-label={`Punkte: ${card.points.join(', ')}`}>{card.points.map((p, i) => <i key={p} className={i < (placed ?? 0) ? 'on' : ''}>{p}</i>)}</p>
+      </div>
+    </Modal>
   );
 }
 
@@ -27,9 +52,23 @@ const HYPHENS: Record<string, string> = { squirrel: 'Eichhörn\u00adchen', bat: 
 
 /** Tier in seinem Lebensraum mit Namen; die genaue Karte öffnet sich beim Antippen. */
 export function AnimalButton({ card, placed, selected, ready, hint, dim, onClick }: AnimalProps) {
+  const enlarge = useContext(EnlargeCard);
+  const press = useRef({ timer: 0, x: 0, y: 0, held: false });
+  const cancel = () => clearTimeout(press.current.timer);
+  const hold = {
+    onPointerDown: (e: PointerEvent) => {
+      cancel();
+      press.current = { x: e.clientX, y: e.clientY, held: false, timer: window.setTimeout(() => { press.current.held = true; enlarge(card.id); }, HOLD_MS) };
+    },
+    onPointerMove: (e: PointerEvent) => { if (Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 9) cancel(); },
+    onPointerUp: cancel, onPointerCancel: cancel, onPointerLeave: cancel,
+    onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
+    // Nach langem Drücken soll das Loslassen die Karte nicht zusätzlich auswählen.
+    onClick: () => { if (press.current.held) press.current.held = false; else onClick(); },
+  };
   return (
     <button type="button" className={`animal${selected ? ' selected' : ''}${ready ? ' ready' : ''}${hint ? ' hint' : ''}${dim ? ' dim' : ''}`} data-card={card.id}
-      aria-pressed={!!selected} aria-label={`${card.name}${placed === undefined ? '' : `, ${placed} von ${card.points.length} angesiedelt`}${ready ? ', kann einziehen' : ''}`} onClick={onClick}>
+      aria-pressed={!!selected} aria-label={`${card.name}${placed === undefined ? '' : `, ${placed} von ${card.points.length} angesiedelt`}${ready ? ', kann einziehen' : ''}`} {...hold}>
       <img src={habitatImage(card.id)} alt="" width="210" height="280" draggable={false} />
       <span>{HYPHENS[card.id] ?? card.name}</span>
       {placed !== undefined && <i>{placed}/{card.points.length}</i>}

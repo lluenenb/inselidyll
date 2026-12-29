@@ -130,11 +130,22 @@ export function stoneModel(stone: Stone, level: number, isTop: boolean, occupied
   return holder;
 }
 
-export function stackModel(stack: Stone[], turn = 0, occupied = false): THREE.Group {
+/** Sockel in Rot, Braun und Grau: auf Tierkarten das Zeichen für „jeder der drei Untergründe“. */
+const STRIPES = 12;
+const stripe = new THREE.CylinderGeometry(0.4, 0.47, 0.36, 1, 1, false, 0, (Math.PI * 2) / STRIPES).translate(0, 0.18, 0);
+const stripeMats = [mat('#e0685a'), mat('#8f5f3c'), mat('#a3a7b4')];
+function stripedBase(): THREE.Group {
+  const g = new THREE.Group();
+  for (let i = 0; i < STRIPES; i++) { const m = mesh(stripe, stripeMats[i % 3]); m.rotation.y = (i * Math.PI * 2) / STRIPES; g.add(m); }
+  return g;
+}
+
+/** Mit `anyBase` steht ein Haus auf dem gestreiften Sockel statt auf einem bestimmten Stein. */
+export function stackModel(stack: Stone[], turn = 0, occupied = false, anyBase = false): THREE.Group {
   const g = new THREE.Group();
   let y = 0;
   stack.forEach((s, i) => {
-    const m = stoneModel(s, i, i === stack.length - 1, occupied);
+    const m = anyBase && i === 0 && stack[1] === 'house' ? stripedBase() : stoneModel(s, i, i === stack.length - 1, occupied);
     m.position.y = y;
     if (s !== 'water' && s !== 'field') m.rotation.y = turn;
     g.add(m);
@@ -168,8 +179,8 @@ function perch(stack: Stone[]): number {
 const takenMaterial = new THREE.MeshBasicMaterial({ color: '#ff9f4a' });
 
 /** Stapel mit Tier: orange umrandetes Feld und Figur. Die Figur heißt `figure`, der Rand `taken`. */
-export function occupiedModel(stack: Stone[], animalId: string, turn = 0): THREE.Group {
-  const g = stackModel(stack, turn, true);
+export function occupiedModel(stack: Stone[], animalId: string, turn = 0, anyBase = false): THREE.Group {
+  const g = stackModel(stack, turn, true, anyBase);
   const ring = new THREE.Mesh(G.taken, takenMaterial);
   ring.name = 'taken';
   ring.position.y = stack[0] === 'water' ? 0.112 : stack[0] === 'field' ? 0.132 : 0.02;

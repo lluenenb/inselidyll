@@ -7,14 +7,15 @@ import { looksOf, NUDGE_MS } from '../online/protocol';
 import type { BoardScene, Insets } from '../scene/BoardScene';
 import { animalImage } from '../scene/cardArt';
 import { BoardView } from './BoardView';
-import { AnimalButton, CardPopup } from './Card';
+import { AnimalButton, BigCard, CardPopup, EnlargeCard } from './Card';
+import { Settings } from './Settings';
 import { BackIcon, CheckIcon, KIND_NAME, KIND_STONE, MenuIcon, StoneArt, STONE_NAME, UndoIcon } from './icons';
 import { Modal } from './Modal';
 import { Finale } from './Finale';
 import { Result } from './Result';
 import { Points } from './Points';
 import { Rules } from './Rules';
-import { playPlace, playSettle, setEvening, setSound, soundOn } from './sound';
+import { playPlace, playSettle, setEvening } from './sound';
 import { loadBest, saveBest, saveSession, type Session } from './storage';
 import type { Table } from './tableView';
 import { whyNot } from './why';
@@ -54,8 +55,8 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [bubble, setBubble] = useState<{ text: string; x: number; y: number; id: number } | null>(null);
   const [step, setStep] = useState(0);
-  const [open, setOpen] = useState<'menu' | 'rules' | 'points' | 'score' | 'close' | null>(null);
-  const [sound, setSoundState] = useState(soundOn);
+  const [open, setOpen] = useState<'menu' | 'rules' | 'points' | 'score' | 'close' | 'settings' | null>(null);
+  const [big, setBig] = useState<string | null>(null);
   const [result, setResult] = useState(false);
   /** Ende der Partie: Rundflug über die Insel dieser Person, danach die Siegerehrung. */
   const [finale, setFinale] = useState<{ island: number } | null>(null);
@@ -303,14 +304,16 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const home = <button type="button" onClick={onMenu}>{table ? 'Raum verlassen' : 'Hauptmenü'}</button>;
 
   return (
-    <main className={`game${finale ? ' finale-on' : ''}`} ref={root}>
+    <EnlargeCard.Provider value={setBig}><main className={`game${finale ? ' finale-on' : ''}`} ref={root}>
       <BoardView cells={shown.cells} island={finale?.island ?? watching ?? who} time={time} insets={finale ? FINALE_INSETS : insets} highlights={targets} settling={!!settling} sceneRef={scene} onTap={tap} onHover={setHover} movable={movable} loose={loose} building={me.building && watching === null} grab={grab}
         ghost={canPreview ? { cell: hover, stone } : null} />
 
       <div className="head" ref={topRef}>
         <div className="bar">
-          <button type="button" className="points" aria-label={`${points.total} Punkte, Aufschlüsselung zeigen`} onClick={() => setOpen('score')}><strong key={points.total}>{points.total}</strong><span>{points.total === 1 ? 'Punkt' : 'Punkte'}</span></button>
-          {names && <div className="seats">{names.map((n, i) => i !== who && <button type="button" key={i} aria-pressed={watching === i} className={`seat${watching === i ? ' selected' : ''}${!game.over && (game.players[i].building || waitingFor === i) ? ' active' : ''}`}
+          {!names && <button type="button" className="points" aria-label={`${points.total} Punkte, Aufschlüsselung zeigen`} onClick={() => setOpen('score')}><strong key={points.total}>{points.total}</strong><span>{points.total === 1 ? 'Punkt' : 'Punkte'}</span></button>}
+          {names && <div className="seats">{names.map((n, i) => i === who ? <button type="button" key={i} aria-pressed={watching === null} className={`seat own${watching === null ? ' selected' : ''}${active === who ? ' active' : ''}`}
+            aria-label={watching === null ? `Du, ${points.total} Punkte, Aufschlüsselung zeigen` : 'Zurück zu deiner Insel'} onClick={() => (watching === null ? setOpen('score') : setWatching(null))}><img src={animalImage(looks[i])} alt="" /><span>Du</span><b key={points.total}>{points.total}</b></button>
+            : <button type="button" key={i} aria-pressed={watching === i} className={`seat${watching === i ? ' selected' : ''}${!game.over && (game.players[i].building || waitingFor === i) ? ' active' : ''}`}
             aria-label={`Insel von ${n} ansehen`} onClick={() => setWatching(watching === i ? null : i)}><img src={animalImage(looks[i])} alt="" /><span>{n}</span><b>{score(game.players[i]).total}</b></button>)}</div>}
           <button type="button" className="round" aria-label="Menü" onClick={() => setOpen('menu')}><MenuIcon /></button>
         </div>
@@ -355,6 +358,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
           <div className={`displays${myTake ? '' : ' idle'}`}>{game.displays.map((d, i) => <button type="button" key={i} disabled={!d.length || !myTake || busy} aria-pressed={display === i} aria-label={d.map((s) => STONE_NAME[s]).join(', ')}
             className={`display${display === i ? ' selected' : ''}${coach?.take?.display === i && display !== i ? ' hint' : ''}`} onClick={() => setDisplay(display === i ? null : i)}>
             {d.map((s, j) => <StoneArt key={j} stone={s} />)}</button>)}</div>
+          {!game.market.length && <p className="wait">Alle Tiere sind vergeben.</p>}
           <div className="market" aria-label="Tierkarten zur Auswahl">{game.market.map((id) => <AnimalButton key={id} card={animal(id)} selected={(myTake && market === id) || reading === id} dim={!myTake || !canAdopt(me, id)} hint={coach?.take?.card === id && market !== id} onClick={() => pressMarket(id)} />)}</div>
           {myTake && <button type="button" className="primary wide" disabled={display === null || busy} onClick={() => act({ type: 'take', display: display!, card: market })}>
             {display === null ? 'Wähle drei Steine' : market ? `Steine und ${animal(market).name} nehmen` : 'Nur die Steine nehmen'}</button>}
@@ -367,13 +371,15 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         <button type="button" className="primary" onClick={() => setOpen(null)}>Weiterspielen</button>
         <button type="button" onClick={() => setOpen('points')}>So gibt es Punkte</button>
         <button type="button" onClick={() => setOpen('rules')}>Regeln</button>
-        <button type="button" aria-pressed={sound} onClick={() => { setSound(!sound); setSoundState(!sound); }}>Naturgeräusche: {sound ? 'an' : 'aus'}</button>
+        <button type="button" onClick={() => setOpen('settings')}>Einstellungen</button>
         {home}
         {table && <button type="button" onClick={() => setOpen('close')}>Partie löschen, neuer Raum</button>}</div></Modal>}
       {open === 'close' && <Modal title="Partie löschen?" onClose={() => setOpen(null)}><div className="actions">
         <p>{who === 0 ? 'Die Partie verschwindet für alle im Raum und lässt sich nicht zurückholen.' : `Du verlässt die Partie. Für die anderen bleibt sie bestehen, löschen kann sie nur ${names![0]}.`}</p>
         <button type="button" className="primary" disabled={busy} onClick={() => { setOpen(null); void online(table!.close(), () => {}); }}>{who === 0 ? 'Löschen und neuer Raum' : 'Verlassen und neuer Raum'}</button>
         <button type="button" onClick={() => setOpen(null)}>Zurück</button></div></Modal>}
+      {open === 'settings' && <Settings onClose={() => setOpen(null)} />}
+      {big && <BigCard card={animal(big)} placed={shown.cards.find((c) => c.id === big)?.placed} onClose={() => setBig(null)} />}
       {open === 'points' && <Points onClose={() => setOpen(null)} />}
       {open === 'rules' && <Rules onClose={() => setOpen(null)} />}
       {open === 'score' && <Modal title={`${points.total} ${points.total === 1 ? 'Punkt' : 'Punkte'}`} onClose={() => setOpen(null)}>
@@ -383,6 +389,6 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       {game.over && finale && <Finale players={game.players} names={names} looks={looks} me={who} sceneRef={scene} onIsland={(island) => setFinale({ island })} onDone={() => { setFinale(null); setResult(true); }} />}
       {game.over && result && <Result onFinale={() => { setResult(false); setFinale({ island: who }); }} looks={looks} scores={game.players.map(score)} me={who} names={names} best={record.best} isRecord={record.isNew}
         onAgain={!table ? onNew : who === 0 ? () => void online(table.again(), () => setResult(false)) : undefined} onLook={() => setResult(false)} onMenu={onMenu} />}
-    </main>
+    </main></EnlargeCard.Provider>
   );
 }

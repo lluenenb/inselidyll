@@ -9,16 +9,16 @@ function start() {
   ctx = new AudioContext();
   master = ctx.createGain();
   master.gain.value = 0;
-  master.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 3);
+  master.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 1.2);
   master.connect(ctx.destination);
 
   const noise = ctx.createBuffer(1, ctx.sampleRate * 6, ctx.sampleRate), data = noise.getChannelData(0);
   let low = 0;
-  for (let i = 0; i < data.length; i++) { low = low * 0.97 + (Math.random() * 2 - 1) * 0.03; data[i] = low * 5; }
+  for (let i = 0; i < data.length; i++) { low = low * 0.9 + (Math.random() * 2 - 1) * 0.1; data[i] = low * 2.6; }
   const waves = new AudioBufferSourceNode(ctx, { buffer: noise, loop: true });
-  const filter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 750 });
-  const swell = new GainNode(ctx, { gain: 0.09 });
-  const lfo = new OscillatorNode(ctx, { frequency: 0.11 }), depth = new GainNode(ctx, { gain: 0.055 });
+  const filter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 1500 });
+  const swell = new GainNode(ctx, { gain: 0.3 });
+  const lfo = new OscillatorNode(ctx, { frequency: 0.11 }), depth = new GainNode(ctx, { gain: 0.17 });
   lfo.connect(depth).connect(swell.gain);
   waves.connect(filter).connect(swell).connect(master);
   waves.start(); lfo.start();
@@ -36,24 +36,29 @@ function note(from: number, to: number, at: number, length: number, volume: numb
   osc.start(t); osc.stop(t + length + 0.02);
 }
 
+function bird(delay = 0) {
+  const f = 2300 + Math.random() * 1300;
+  for (let i = 0; i < 2 + Math.random() * 3; i++) note(f * (1 + Math.random() * 0.2), f * 1.35, delay + i * 0.16, 0.11, 0.09);
+}
+
 function voices() {
   timer = window.setTimeout(() => {
     if (!document.hidden) {
-      if (Math.random() < evening) for (let i = 0; i < 6; i++) note(4300, 4250, i * 0.07, 0.045, 0.012, 'triangle');
-      else { const f = 2300 + Math.random() * 1300; for (let i = 0; i < 2 + Math.random() * 3; i++) note(f * (1 + Math.random() * 0.2), f * 1.35, i * 0.16, 0.11, 0.022); }
+      if (Math.random() < evening) for (let i = 0; i < 6; i++) note(4300, 4250, i * 0.07, 0.045, 0.045, 'triangle');
+      else bird();
     }
     voices();
   }, 2500 + Math.random() * 6000);
 }
 
-addEventListener('pointerup', () => { if (!ctx) start(); else if (ctx.state === 'suspended' && on && !document.hidden) void ctx.resume(); });
+addEventListener('pointerup', () => { if (!ctx) start(); else if (ctx.state !== 'running' && on && !document.hidden) void ctx.resume(); });
 document.addEventListener('visibilitychange', () => { if (ctx) void (document.hidden || !on ? ctx.suspend() : ctx.resume()); });
 
 export const soundOn = () => on;
 export function setSound(value: boolean) {
   on = value;
   try { localStorage.setItem(KEY, value ? 'an' : 'aus'); } catch { /* ohne Speicher */ }
-  if (value) { start(); void ctx?.resume(); } else { clearTimeout(timer); if (ctx) { void ctx.close(); ctx = null; } }
+  if (value) { start(); void ctx?.resume(); bird(0.7); } else { clearTimeout(timer); if (ctx) { void ctx.close(); ctx = null; } }
 }
 export const setEvening = (v: number) => { evening = v > 0.7 ? 1 : 0; };
 export const playPlace = () => note(520, 300, 0, 0.13, 0.14);
