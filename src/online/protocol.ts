@@ -1,6 +1,9 @@
 import { FIGURES } from '../engine/animals';
 import type { Action, Game, Mode } from '../engine/game';
+import type { Clock } from './clock';
 
+/** Spielstand eines Raums, auf Wunsch mit Zeit pro Zug. */
+export type OnlineGame = Game & { clock?: Clock };
 export type Status = 'lobby' | 'playing' | 'over';
 /** Was alle in einem Raum sehen. Beutel und Kartenstapel sind darin immer leer. */
 export interface RoomView {
@@ -10,18 +13,23 @@ export interface RoomView {
   names: string[];
   /** Gewähltes Tier je Person; in älteren Räumen leer. */
   looks: string[];
-  game: Game | null;
+  game: OnlineGame | null;
   /** Eigener Platz, 0 ist die Person, die den Raum eröffnet hat. */
   me: number;
   /** Letzte Änderung in Millisekunden. */
   changed: number;
+  /** Uhrzeit des Servers bei der Antwort; fehlt in Live-Meldungen. */
+  now?: number;
 }
 export type Request =
   | { type: 'create'; name: string; look?: string }
   | { type: 'join'; code: string; name: string; look?: string }
   | { type: 'look'; code: string; look: string }
   | { type: 'get' | 'again' | 'nudge'; code: string }
-  | { type: 'start'; code: string; mode: Mode; packs?: string[] }
+  | { type: 'start'; code: string; mode: Mode; packs?: string[]; seconds?: number | null }
+  | { type: 'pause'; code: string; on: boolean }
+  /** Die Zeit ist um. Die eigene Person schickt mit, was sie schon gebaut hat. */
+  | { type: 'timeout'; code: string; actions: Action[] }
   /** Zwischenstand beim Bauen, damit die anderen live zusehen. */
   | { type: 'draft'; code: string; actions: Action[] }
   | { type: 'take'; code: string; display: number; card: string | null }

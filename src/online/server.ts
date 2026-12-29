@@ -1,8 +1,9 @@
 import { apply, canTake, newGame, type Action, type Game } from '../engine/game';
-import { botFinish, botTurn } from '../engine/bot';
-import { cleanCode, CODE_LENGTH, CODE_LETTERS, freeLook, looksOf, LOOKS, MAX_PLAYERS, NUDGE_MS, type Request, type RoomView, type Status } from './protocol';
+import { botFinish, botTurn, randomTurn } from '../engine/bot';
+import { ABANDONED_MS, newClock, OTHERS_WAIT_MS, pauseClock, refillClock, resumeClock, runClock, validSeconds } from './clock';
+import { cleanCode, CODE_LENGTH, CODE_LETTERS, freeLook, looksOf, LOOKS, MAX_PLAYERS, NUDGE_MS, type OnlineGame, type Request, type RoomView, type Status } from './protocol';
 
-export interface Room { code: string; version: number; status: Status; names: string[]; looks: string[]; members: string[]; game: Game | null; changed: number }
+export interface Room { code: string; version: number; status: Status; names: string[]; looks: string[]; members: string[]; game: OnlineGame | null; changed: number }
 export interface Store {
   load(code: string): Promise<Room | null>;
   /** false, wenn der Code schon vergeben ist. */
@@ -17,14 +18,17 @@ export class PlayError extends Error {}
 const fail = (message: string): never => { throw new PlayError(message); };
 
 /** Entfernt alles Verdeckte. */
-export const publicGame = (g: Game | null): Game | null => g && { ...g, bag: [], deck: [] };
-const view = (r: Room, uid: string): RoomView => ({
-  code: r.code, version: r.version, status: r.status, names: r.names, looks: looksOf(r), game: publicGame(r.game), me: r.members.indexOf(uid), changed: r.changed,
+export const publicGame = (g: OnlineGame | null): OnlineGame | null => g && { ...g, bag: [], deck: [] };
+const view = (r: Room, uid: string, now: number): RoomView => ({
+  code: r.code, version: r.version, status: r.status, names: r.names, looks: looksOf(r), game: publicGame(r.game), me: r.members.indexOf(uid), changed: r.changed, now,
 });
 
 const randomInt = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const cleanName = (s: unknown) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, 16) : '') || fail('Bitte gib einen Namen ein.');
-const play = (g: Game, who: number, actions: Action[]): Game => actions.reduce<Game>((s, a) => apply(s, who, a) ?? fail('Dieser Zug ist nicht erlaubt.'), g);
+const play = (g: Game, who: number, actions: Action[]): OnlineGame => actions.reduce<OnlineGame>((s, a) => apply(s, who, a) ?? fail('Dieser Zug ist nicht erlaubt.'), g);
+
+/** Bauschritte aus einer Anfrage. */
+const readBuild = (actions: unknown): Action[] => (Array.isArray(actions) && actions.length <= 40 && actions.every((a) => a?.type === 'place' || a?.type === 'settle') ? actions : fail('Dieser Zug ist nicht erlaubt.'));
 
 function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | 'get' }>, now: number): Room {
   const me = r.members.indexOf(uid);
@@ -49,28 +53,46 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
     if (r.members.length < 2) fail('Es braucht mindestens zwei Personen.');
     const mode = req.type === 'start' ? req.mode : r.game?.mode;
     const packs = req.type === 'start' ? req.packs : r.game?.packs;
-    return { ...r, status: 'playing', game: newGame(r.members.length, randomInt(2 ** 31), mode === 'overlap' ? 'overlap' : 'turns', Array.isArray(packs) ? packs : []) };
+    const seconds = validSeconds(req.type === 'start' ? req.seconds : r.game?.clock?.seconds);
+    const fresh: OnlineGame = newGame(r.members.length, randomInt(2 ** 31), mode === 'overlap' ? 'overlap' : 'turns', Array.isArray(packs) ? packs : []);
+    if (seconds) fresh.clock = newClock(fresh, seconds, now);
+    return { ...r, status: 'playing', game: fresh };
   }
   const g = r.status === 'playing' && r.game ? r.game : fail('Gerade läuft keine Partie.');
-  let next: Game;
+  if (req.type === 'pause') {
+    if (!g.clock || !!g.clock.paused === !!req.on) return r;
+    return { ...r, game: { ...g, clock: req.on ? pauseClock(g.clock, me, now) : resumeClock(g.clock, now) } };
+  }
+  if (g.clock?.paused) return req.type === 'timeout' ? r : fail('Die Partie ist gerade pausiert.');
+  let next: OnlineGame, mover = me;
   if (req.type === 'take') {
     next = apply(g, me, { type: 'take', display: Number(req.display), card: req.card ?? null }) ?? fail('Das geht gerade nicht.');
   } else if (req.type === 'finish' || req.type === 'draft') {
-    const actions = Array.isArray(req.actions) && req.actions.length <= 40 ? req.actions : fail('Dieser Zug ist nicht erlaubt.');
-    if (actions.some((a) => a?.type !== 'place' && a?.type !== 'settle')) fail('Dieser Zug ist nicht erlaubt.');
+    const actions = readBuild(req.actions);
     if (req.type === 'draft') {
       if (g.mode !== 'turns' || !g.players[me].building) fail('Gerade gibt es nichts zu zeigen.');
       play(g, me, actions);
       return { ...r, game: { ...g, draft: actions } };
     }
     next = play(g, me, [...actions, { type: 'finish' }]);
+  } else if (req.type === 'timeout') {
+    // Zu früh oder schon erledigt: nichts ändern, der aktuelle Stand geht zurück.
+    const ends = g.clock?.ends ?? [], late = (i: number, wait: number) => ends[i] != null && now >= ends[i]! + wait;
+    mover = late(me, -500) ? me : ends.findIndex((_, i) => late(i, OTHERS_WAIT_MS));
+    if (mover < 0) return r;
+    if (now > ends[mover]! + ABANDONED_MS) return { ...r, game: { ...g, clock: pauseClock(refillClock(g.clock!, now), -1, now) } };
+    const own = mover === me ? readBuild(req.actions) : g.players[mover].building ? g.draft ?? [] : [];
+    const built = g.players[mover].building ? own.reduce<OnlineGame>((s, a) => apply(s, mover, a) ?? s, g) : g;
+    next = play(built, mover, randomTurn(built, mover, randomInt));
   } else {
     if (now - r.changed < NUDGE_MS) fail('Gib den anderen noch etwas Zeit.');
     const who = canTake(g, g.taker) ? g.taker : g.players.findIndex((p) => p.building);
     if (who < 0 || who === me) fail('Es wartet gerade niemand anderes.');
+    mover = who;
     next = play(g, who, g.players[who].building ? botFinish(g, who) : botTurn(g, who)!);
   }
   delete next.draft;
+  if (g.clock) next.clock = runClock(next, g.clock, now, next.players[mover].building ? -1 : mover);
   return { ...r, game: next, status: next.over ? 'over' : 'playing' };
 }
 
@@ -81,18 +103,18 @@ export async function handle(store: Store, uid: string, req: Request, now = Date
     for (let i = 0; i < 5; i++) {
       const code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
       const room: Room = { code, version: 1, status: 'lobby', names: [name], looks: [freeLook(req.look, [])], members: [uid], game: null, changed: now };
-      if (await store.insert(room)) return view(room, uid);
+      if (await store.insert(room)) return view(room, uid, now);
     }
     return fail('Der Raum konnte nicht eröffnet werden. Versuch es noch einmal.');
   }
   const code = cleanCode(String(req.code ?? ''));
   for (let i = 0; i < 6; i++) {
     const room = await store.load(code) ?? fail('Diesen Raum gibt es nicht. Prüfe den Code.');
-    if (req.type === 'get') return room.members.includes(uid) ? view(room, uid) : fail('Du gehörst nicht zu diesem Raum.');
+    if (req.type === 'get') return room.members.includes(uid) ? view(room, uid, now) : fail('Du gehörst nicht zu diesem Raum.');
     const next = change(room, uid, req, now);
-    if (next === room) return view(room, uid);
+    if (next === room) return view(room, uid, now);
     const saved = { ...next, version: room.version + 1, changed: now };
-    if (await store.save(saved, room.version)) return view(saved, uid);
+    if (await store.save(saved, room.version)) return view(saved, uid, now);
   }
   return fail('Gerade ist viel los. Versuch es noch einmal.');
 }

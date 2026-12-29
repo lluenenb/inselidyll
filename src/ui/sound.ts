@@ -127,3 +127,6 @@ export const playFanfare = () => {
   // Danach die Melodie zur Siegerehrung.
   if (ctx) due.musik = ctx.currentTime + 1.8;
 };
+/** Leises Ticken in den letzten Sekunden. */
+export const playTick = () => note(1150, 900, 0, 0.05, 0.09, 'effects', 'triangle');
+export const playTimeUp = () => [440, 349].forEach((f, i) => note(f, f * 0.995, i * 0.14, 0.24, 0.09, 'effects'));

@@ -1,3 +1,4 @@
+import { serverNow } from '../online/client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { animal, habitats } from '../engine/animals';
 import { apply, canAdopt, canTake, END_AT_FREE_CELLS, freeCells, isComplete, MAX_OPEN_CARDS, openCards, score, type Action } from '../engine/game';
@@ -12,6 +13,7 @@ import { rememberIsland } from './album';
 import { PhotoSheet } from './PhotoSheet';
 import { ScoreSheet } from './ScoreSheet';
 import { TableAnimals } from './TableAnimals';
+import { ClockButton, PauseCard, Ring } from './TurnClock';
 import { Chooser } from './Chooser';
 import { useSize } from './size';
 import { Settings } from './Settings';
@@ -21,7 +23,7 @@ import { Finale } from './Finale';
 import { Result } from './Result';
 import { Points } from './Points';
 import { Rules } from './Rules';
-import { playCard, playLift, playPlace, playSettle, playTurn, setEvening } from './sound';
+import { playCard, playLift, playPlace, playSettle, playTimeUp, playTurn, setEvening } from './sound';
 import { loadBest, saveBest, saveSession, type Session } from './storage';
 import type { Table } from './tableView';
 import { whyNot } from './why';
@@ -123,6 +125,23 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     return () => clearTimeout(t);
   }, [ending]);
   const live = table?.room.game?.mode === 'turns';
+  const clock = table?.room.game?.clock;
+  const paused = !!clock?.paused && !base.over;
+  /** Zeit um: Der eigene Stand geht mit, den Rest lost der Server aus. */
+  const expire = (mine: boolean) => {
+    if (!table || busy) return;
+    if (!mine) { void table.timeout([]).catch(() => {}); return; }
+    setDrag(null); setHover(null); dragFrom.current = null;
+    void online(table.timeout(valid ? actions : NONE), () => { setActions(NONE); setSettling(null); setReading(null); setBig(null); setDisplay(null); setMarket(null); });
+  };
+  const upAt = useRef(0);
+  const mineEnds = clock?.ends[who] ?? null;
+  useEffect(() => {
+    // Hat der Server meinen Zug nach Ablauf beendet, sagt das Spiel Bescheid.
+    if (mineEnds !== null) { upAt.current = mineEnds; return; }
+    if (upAt.current && clock && serverNow() > upAt.current - 600 && !paused) { say('Die Zeit war um, der Rest wurde ausgelost.'); playTimeUp(); }
+    upAt.current = 0;
+  }, [mineEnds]);
   // Sobald man selbst etwas tun kann, ist die Ablage wieder da.
   useEffect(() => setFolded(false), [myTake, me.building]);
   const active = game.over ? -1 : canTake(game, game.taker) ? game.taker : game.players.findIndex((p) => p.building);
@@ -370,7 +389,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   };
   // Auf wen wird gewartet? Am Rundenanfang müssen manchmal erst andere fertig bauen.
   const waitingFor = active;
-  const stalled = !!table && !game.over && waitingFor >= 0 && waitingFor !== who && now - table.room.changed > NUDGE_MS;
+  const stalled = !!table && !clock && !game.over && waitingFor >= 0 && waitingFor !== who && now - table.room.changed > NUDGE_MS;
   const home = <button type="button" onClick={onMenu}>{table ? 'Raum verlassen' : 'Hauptmenü'}</button>;
 
   return (
@@ -382,11 +401,12 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         <div className="bar">
           {!names && <button type="button" className="points" aria-label={`${points.total} Punkte, Aufschlüsselung zeigen`} onClick={() => setOpen('score')}><strong key={points.total}>{points.total}</strong><span>{points.total === 1 ? 'Punkt' : 'Punkte'}</span></button>}
           {names && <div className="seats">{names.map((n, i) => i === who ? <button type="button" key={i} aria-pressed={watching === null} className={`seat own${watching === null ? ' selected' : ''}${active === who ? ' active' : ''}`}
-            aria-label={watching === null ? `Du, ${points.total} Punkte, Aufschlüsselung zeigen` : 'Zurück zu deiner Insel'} onClick={() => (watching === null ? setOpen('score') : setWatching(null))}><img src={animalImage(looks[i])} alt="" /><span>Du</span><b key={points.total}>{points.total}</b></button>
+            aria-label={watching === null ? `Du, ${points.total} Punkte, Aufschlüsselung zeigen` : 'Zurück zu deiner Insel'} onClick={() => (watching === null ? setOpen('score') : setWatching(null))}>{clock && <Ring clock={clock} who={i} />}<img src={animalImage(looks[i])} alt="" /><span>Du</span><b key={points.total}>{points.total}</b></button>
             : <button type="button" key={i} aria-pressed={watching === i} className={`seat${watching === i ? ' selected' : ''}${!game.over && (game.players[i].building || waitingFor === i) ? ' active' : ''}`}
-            aria-label={watching === i ? `${n}, ${score(game.players[i]).total} Punkte, Aufschlüsselung zeigen` : `Insel von ${n} ansehen`} onClick={() => (watching === i ? setOpen('score') : setWatching(i))}><img src={animalImage(looks[i])} alt="" /><span>{n}</span><b>{score(game.players[i]).total}</b></button>)}</div>}
+            aria-label={watching === i ? `${n}, ${score(game.players[i]).total} Punkte, Aufschlüsselung zeigen` : `Insel von ${n} ansehen`} onClick={() => (watching === i ? setOpen('score') : setWatching(i))}>{clock && <Ring clock={clock} who={i} />}<img src={animalImage(looks[i])} alt="" /><span>{n}</span><b>{score(game.players[i]).total}</b></button>)}</div>}
           <button type="button" className="round" aria-label="Menü" onClick={() => setOpen('menu')}><MenuIcon /></button>
         </div>
+        {clock && !game.over && <ClockButton clock={clock} who={who} active={active} names={names!} onExpire={expire} onPause={() => void online(table!.pause(true), () => {})} />}
         {!coach && <button type="button" className="round info" aria-label="So gibt es Punkte" onClick={() => setOpen('points')}><InfoIcon /></button>}
         {ending && <p className="last-round">{ending.replace('!', '')}</p>}
         {coach && <div className="coach" role="status"><p>{coach.text}</p>
@@ -444,6 +464,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
 
       {banner && <div className="banner" key={banner} role="status"><strong>{banner}</strong><span>{banner === 'Letzte Runde!' ? (took ? 'Du bist fertig, die anderen spielen noch zu Ende.' : 'Danach ist die Partie vorbei. Du bist noch einmal dran.') : 'Danach bist du fertig.'}</span></div>}
       {drag && stone && !canPreview && <div className="dragged" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}><StoneArt stone={stone} /></div>}
+      {paused && open === null && <PauseCard clock={clock!} who={who} names={names!} busy={busy} onResume={() => void online(table!.pause(false), () => {})} onMenu={() => setOpen('menu')} />}
       {open === 'menu' && <Modal title="Pause" onClose={() => setOpen(null)}><div className="actions">
         <button type="button" className="primary" onClick={() => setOpen(null)}>Weiterspielen</button>
         {hasWebGL && !tutorial && <button type="button" onClick={() => setOpen('photo')}>Bild der Insel</button>}

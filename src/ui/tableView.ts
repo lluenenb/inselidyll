@@ -9,6 +9,10 @@ export interface Table {
   /** Zeigt den anderen den Zwischenstand beim Bauen. */
   draft(actions: Action[]): void;
   nudge(): Promise<void>;
+  /** Zeit pro Zug: anhalten oder weiterlaufen lassen. */
+  pause(on: boolean): Promise<void>;
+  /** Die Zeit ist um; der Rest des Zugs wird gelost. */
+  timeout(actions: Action[]): Promise<void>;
   again(): Promise<void>;
   /** Löscht die Partie und führt zu einem neuen Raum. */
   close(): Promise<void>;

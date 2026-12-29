@@ -73,3 +73,20 @@ export function botTurn(g: Game, who: number): Action[] | null {
 export function botFinish(g: Game, who: number): Action[] {
   return [...buildGreedy(g, who).actions, { type: 'finish' }];
 }
+
+/** Zufälliger Zug, wenn die Zeit abgelaufen ist: irgendwelche Steine, kein Tier, irgendwohin, wo es erlaubt ist. */
+export function randomTurn(g: Game, who: number, pick: (n: number) => number): Action[] {
+  const actions: Action[] = [];
+  const run = (a: Action) => { g = apply(g, who, a)!; actions.push(a); };
+  if (!g.players[who].building) {
+    const full = g.displays.flatMap((d, i) => (d.length ? [i] : []));
+    run({ type: 'take', display: full[pick(full.length)], card: null });
+  }
+  while (g.players[who].hand.length) {
+    const p = g.players[who], hand = pick(p.hand.length);
+    const cells = p.cells.flatMap((c, i) => (canPlace(c, p.hand[hand]) ? [i] : []));
+    run({ type: 'place', hand, cell: cells[pick(cells.length)] });
+  }
+  run({ type: 'finish' });
+  return actions;
+}

@@ -46,7 +46,12 @@ function localUser() {
   return uid;
 }
 
+/** Unterschied zwischen Server- und Handyuhr. Die schnellste Antwort misst am genauesten. */
+let offset = 0, fastest = Infinity;
+export const serverNow = () => Date.now() + offset;
+
 export async function send(req: Request): Promise<RoomView> {
+  const sent = Date.now();
   let reply: RoomView | { error: string };
   try {
     if (local) {
@@ -61,6 +66,8 @@ export async function send(req: Request): Promise<RoomView> {
     throw new Error(navigator.onLine ? 'Der Spielserver antwortet gerade nicht. Versuche es gleich noch einmal.' : 'Du bist gerade offline.');
   }
   if ('error' in reply) throw new Error(reply.error);
+  const trip = Date.now() - sent;
+  if (reply.now && trip <= fastest * 1.5) { fastest = Math.min(fastest, trip); offset = reply.now - (sent + trip / 2); }
   return reply;
 }
 
