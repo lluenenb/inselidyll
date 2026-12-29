@@ -69,11 +69,13 @@ export class Environment {
   private butterflies: { body: THREE.Group; wings: THREE.Mesh[]; phase: number }[] = [];
   private fireflies: THREE.Points;
   private evening = 0;
+  private ground: THREE.Mesh[] = [];
+  private horizon!: THREE.Mesh;
 
   constructor(scene: THREE.Scene, private host: HTMLElement) {
     const random = seeded(11);
     const { sun, group } = this;
-    scene.add(group, this.sky, sun);
+    scene.add(group, this.sky, sun, sun.target);
     scene.fog = this.fog;
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -92,8 +94,8 @@ export class Environment {
     this.sea = new THREE.MeshBasicMaterial();
     put(new THREE.PlaneGeometry(240, 240).rotateX(-Math.PI / 2), this.sea, -0.62).receiveShadow = false;
     [[4.75, 0.2], [4.5, 0.36], [4.27, 0.65]].forEach(([r, o], i) => this.foam.push(put(blob(r, 0.001, 0.001, 0.4), glass('#ffffff', o), -0.605 + i * 0.006)));
-    put(blob(3.95, 0.12, 0.16, 0.4), lambert('#f3dfb2'), -0.66);
-    put(blob(3.5, 0.2, 0.13, 0.2), lambert('#abd07f'), -0.44);
+    this.ground.push(put(blob(3.95, 0.12, 0.16, 0.4), lambert('#f3dfb2'), -0.66),
+      put(blob(3.5, 0.2, 0.13, 0.2), lambert('#abd07f'), -0.44));
 
     // Blumen und Gräser am Inselrand, Steine am Strand
     const deco: THREE.BufferGeometry[] = [];
@@ -109,14 +111,14 @@ export class Environment {
     }
     for (let i = 0; i < 6; i++) deco.push(tinted(new THREE.BoxGeometry(0.5, 0.05, 0.15).translate(2.35 + i * 0.02, -0.36, 3.05 + i * 0.18), '#bd8f62'));
     for (const [x, z] of [[2.15, 3.2], [2.68, 3.9], [2.2, 3.9]]) deco.push(tinted(new THREE.CylinderGeometry(0.035, 0.035, 0.45, 7).translate(x, -0.45, z), '#96683f'));
-    put(mergeGeometries(deco.map((g) => { const n = g.index ? g.toNonIndexed() : g; return n; }))!, painted, 0, true);
+    this.ground.push(put(mergeGeometries(deco.map((g) => { const n = g.index ? g.toNonIndexed() : g; return n; }))!, painted, 0, true));
 
     const hills: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * 6.283 + random() * 0.4, d = 19 + random() * 6, s = 2.4 + random() * 1.8;
       hills.push(tinted(new THREE.SphereGeometry(s, 20, 12).scale(1.2, 0.45, 1).translate(Math.cos(a) * d, -1, Math.sin(a) * d), ['#9ccb9a', '#aad3ae', '#b8dabd'][i % 3]));
     }
-    put(mergeGeometries(hills)!, painted);
+    this.horizon = put(mergeGeometries(hills)!, painted);
 
     const hull = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 8, 0, 7, Math.PI / 2, Math.PI / 2), lambert('#dc7562'));
     (hull.material as THREE.Material).side = THREE.DoubleSide;
@@ -174,7 +176,8 @@ export class Environment {
     this.sky.intensity = num(a.ambient, b.ambient);
     this.sun.color = mix(a.sun, b.sun);
     this.sun.intensity = num(a.power, b.power);
-    this.sun.position.set(num(a.pos[0], b.pos[0]), num(a.pos[1], b.pos[1]), num(a.pos[2], b.pos[2]));
+    this.rays.set(num(a.pos[0], b.pos[0]), num(a.pos[1], b.pos[1]), num(a.pos[2], b.pos[2]));
+    this.shine();
     this.evening = Math.max(0, num(a.evening, b.evening) * 1.4 - 0.4);
     setLampGlow(this.evening);
     this.fireflies.visible = this.evening > 0.02;
@@ -182,6 +185,29 @@ export class Environment {
     for (const b of this.butterflies) b.body.visible = this.evening < 0.5;
     this.host.style.background = `linear-gradient(${mix(a.sky, b.sky).getStyle()}, ${this.fog.color.getStyle()} 45%)`;
   }
+
+  /** Strand, Wiese und Schaum für eine Nachbarinsel; die Formen werden geteilt. */
+  shore(): THREE.Group {
+    const g = new THREE.Group();
+    for (const m of [...this.foam, ...this.ground]) {
+      const copy = m.clone();
+      copy.scale.setScalar(1);
+      copy.receiveShadow = m.receiveShadow;
+      g.add(copy);
+    }
+    const boat = this.boat.clone();
+    boat.rotation.z = 0;
+    g.add(boat);
+    return g;
+  }
+
+  /** Mit Nachbarinseln rücken die fernen Hügel weiter weg. */
+  setHorizon(wide: boolean) { this.horizon.scale.setScalar(wide ? 1.35 : 1); }
+
+  /** Schatten gibt es nur rund um diesen Punkt. */
+  shadeAround(x: number, z: number) { this.sun.target.position.set(x, 0, z); this.shine(); }
+  private rays = new THREE.Vector3();
+  private shine() { this.sun.position.copy(this.sun.target.position).add(this.rays); }
 
   setDistance(d: number) { this.fog.near = d + 3; this.fog.far = d + 27; }
 

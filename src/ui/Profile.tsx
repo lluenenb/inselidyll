@@ -87,6 +87,7 @@ function Visit({ album, start, onClose }: { album: Memory[]; start: number; onCl
   const [insets, setInsets] = useState<Insets>({ top: 80, right: 0, bottom: 200 });
   const root = useRef<HTMLElement>(null), top = useRef<HTMLElement>(null), base = useRef<HTMLDivElement>(null);
   const { me, names, looks } = memory, players = useMemo(() => playersOf(memory), [memory]), totals = totalsOf(memory);
+  const around = useMemo(() => (names ? { islands: players.map((p) => p.cells), names, at: who } : null), [players, names, who]);
   const turn = (to: number) => { setAt(to); setWho(album[to].me); };
   useLayoutEffect(() => {
     const measure = () => {
@@ -102,7 +103,7 @@ function Visit({ album, start, onClose }: { album: Memory[]; start: number; onCl
   const lodgers = players[who].cards.filter((c) => c.placed), rank = RANKS.find(([min]) => totals[who] >= min)!;
   return (
     <main className="visit" ref={root}>
-      <BoardView cells={players[who].cells} island={at * 10 + who} time={0.42} insets={insets} spin />
+      <BoardView key={at} around={around} onVisit={setWho} cells={players[who].cells} island={at * 10 + who} time={0.42} insets={insets} spin />
       <header ref={top}><button type="button" className="round" aria-label="Zurück zum Profil" onClick={onClose}><BackIcon /></button>
         <div><h1>{who === me ? 'Deine Insel' : `Insel von ${names?.[who]}`}</h1><p>{day(memory)}</p></div></header>
       <div className="visit-base" ref={base}>

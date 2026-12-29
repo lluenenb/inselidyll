@@ -12,6 +12,8 @@ interface Props {
   onIsland: (who: number) => void; onDone: () => void;
 }
 
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /** Allein steht das Tier auf dem Treppchen, das am häufigsten eingezogen ist. */
 const favourite = (p: Player) => [...p.cards].sort((a, b) => b.placed - a.placed).find((c) => c.placed)?.id ?? 'frog';
 const CONFETTI = Array.from({ length: 44 }, (_, i) => ({
@@ -48,7 +50,7 @@ export function Finale({ players, names, looks, me, sceneRef, onIsland, onDone }
     const p = players[here.who], kinds = p.cards.filter((c) => c.placed), count = kinds.reduce((n, c) => n + c.placed, 0);
     return (
       <div className="finale">
-        <div className="veil" key={stop} />
+        {(!names || reducedMotion()) && <div className="veil" key={stop} />}
         <button type="button" className="skip" onClick={() => setStop(route.length)}>Zur Siegerehrung</button>
         <button type="button" className="caption" key={`c${stop}`} onClick={() => setStop(stop + 1)}>
           <img src={animalImage(here.look)} alt="" />

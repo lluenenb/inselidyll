@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { Cell, Stone } from '../engine/landscape';
 import { BoardScene, type Insets } from '../scene/BoardScene';
+import type { Archipelago } from '../scene/neighbour';
 import { hasWebGL } from '../scene/webgl';
 import { FlatBoard } from './FlatBoard';
 
@@ -8,6 +9,9 @@ export interface Props {
   cells: Cell[];
   /** Wessen Insel gezeigt wird; beim Umschalten fallen keine Steine vom Himmel. */
   island?: number;
+  /** Zu mehreren: alle Inseln am Tisch. Beim Umschalten fliegt die Kamera hinüber. */
+  around?: Archipelago | null;
+  onVisit?: (island: number) => void;
   /** Tageszeit von 0 (Morgen) bis 1 (Abend). */
   time: number;
   insets?: Insets;
@@ -26,7 +30,7 @@ export interface Props {
   sceneRef?: RefObject<BoardScene | null>;
 }
 
-function SceneBoard({ cells, island = 0, time, insets, highlights, settling = false, ghost, spin, onTap, onHover, movable, loose, building = false, grab, sceneRef }: Props) {
+function SceneBoard({ cells, island = 0, around = null, onVisit, time, insets, highlights, settling = false, ghost, spin, onTap, onHover, movable, loose, building = false, grab, sceneRef }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<BoardScene | null>(null);
 
@@ -38,11 +42,13 @@ function SceneBoard({ cells, island = 0, time, insets, highlights, settling = fa
     return () => { s.dispose(); scene.current = null; if (sceneRef) sceneRef.current = null; };
   }, [spin, sceneRef]);
 
-  useEffect(() => { scene.current!.onTap = onTap ?? (() => {}); scene.current!.onHover = onHover ?? (() => {});
+  useEffect(() => { scene.current!.onTap = onTap ?? (() => {}); scene.current!.onHover = onHover ?? (() => {}); scene.current!.onVisit = onVisit ?? (() => {});
     if (grab) Object.assign(scene.current!, grab, { building, canGrab: (c: number) => !!loose?.includes(c) }); });
   useEffect(() => scene.current!.setTime(time), [time]);
   useEffect(() => { if (insets) scene.current!.setInsets(insets); }, [insets]);
   const last = useRef(island);
+  // Erst die Nachbarn umstellen, dann die neue Insel in die Mitte, alles vor dem nächsten Bild.
+  useEffect(() => scene.current!.setArchipelago(around), [around]);
   useEffect(() => { scene.current!.setBoard(cells, last.current === island); last.current = island; }, [cells, island]);
   const marked = (highlights ?? []).join();
   const marks = (movable ?? []).join();

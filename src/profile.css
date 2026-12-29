@@ -30,3 +30,4 @@ html:not([data-size=normal]) .self input { padding-inline: 10px; font-size: 16px
 html:not([data-size=normal]) .lodgers { grid-template-columns: repeat(3, 1fr); } html[data-size=riesig] .islands { grid-template-columns: 1fr; }
 html:not([data-size=normal]) .visit-base { zoom: var(--z-bar); gap: 7px; padding: 9px; } html:not([data-size=normal]) .verdict > .faces { display: none; } html:not([data-size=normal]) .verdict > strong { font-size: 36px; } html:not([data-size=normal]) .visit-base .people-tabs img { height: 28px; }
 html[data-size=riesig] .menu-nav > button { font-size: 15px; min-height: 42px; padding-block: 6px; } html:not([data-size=normal]) .to-profile small { display: none; } html[data-size=riesig] .menu-nav .pair button { min-height: 42px; padding-block: 6px; } html[data-size=riesig] .to-profile img { height: 30px; }
+.visit > header > div { padding: 5px 16px 6px; border-radius: 22px; background: #fffaf0e6; box-shadow: var(--shade); }

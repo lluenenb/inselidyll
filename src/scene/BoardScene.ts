@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { center, HEXES, NEIGHBORS } from '../engine/board';
 import type { Cell, Stone } from '../engine/landscape';
 import { Environment, meadowModel } from './environment';
+import { Neighbour, placeAround, type Archipelago, type Place } from './neighbour';
 import { hitModel, occupiedModel, riverLink, stackHeight, stackModel, stoneModel, tileModel } from './models';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,6 +24,8 @@ interface Slot { root: THREE.Group; model: THREE.Group | null; hit: THREE.Mesh; 
 export class BoardScene {
   /** Getipptes Feld oder −1 für Meer und Strand. */
   onTap: (cell: number) => void = () => {};
+  /** Getippte Insel einer anderen Person. */
+  onVisit: (island: number) => void = () => {};
   onHover: (cell: number | null) => void = () => {};
   /** Ob auf diesem Feld ein gerade gesetzter Stein liegt, den man wegziehen darf. */
   canGrab: (cell: number) => boolean = () => false;
@@ -57,6 +60,12 @@ export class BoardScene {
   private observer: ResizeObserver;
   /** Rundflug am Ende der Partie. */
   private flight: { start: number; ms: number; orbit: THREE.CatmullRomCurve3; look: THREE.CatmullRomCurve3; home: THREE.Vector3; done: () => void; frames: number } | null = null;
+
+  private neighbours = new Map<number, Neighbour>();
+  private around: { at: number; n: number } | null = null;
+  /** Flug von einer Insel zur nächsten; die eigentliche Kamera wartet schon am Ziel. */
+  private crossing: { start: number; ms: number; turn: number; far: number; from: THREE.Vector3; spots: Map<number, Place>; frames: number } | null = null;
+  private waiting: (() => void) | null = null;
 
   constructor(private host: HTMLElement, private spin = false) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -122,6 +131,85 @@ export class BoardScene {
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
     return this.renderer.domElement;
+  }
+
+  /** Zeigt die Inseln der anderen im Hintergrund. Wechselt `at`, fliegt die Kamera von der alten zur neuen Insel. */
+  setArchipelago(all: Archipelago | null) {
+    const n = all?.islands.length ?? 0;
+    if (!all || n < 2) {
+      this.neighbours.forEach((x) => x.dispose());
+      this.neighbours.clear();
+      this.around = null;
+      this.env.setHorizon(false);
+      return;
+    }
+    const old = this.around, moved = !old || old.at !== all.at || old.n !== n;
+    const start = old && moved && old.n === n && !reduced() && !this.flight ? this.leave(old.at, all.at) : null;
+    this.around = { at: all.at, n };
+    for (const [i, x] of this.neighbours) if (i === all.at || i >= n) { x.dispose(); this.neighbours.delete(i); }
+    all.islands.forEach((cells, i) => {
+      if (i === all.at) return;
+      let x = this.neighbours.get(i);
+      if (!x) { x = new Neighbour(this.env.shore(), all.names[i] ?? ''); this.neighbours.set(i, x); this.scene.add(x.root, x.tag); }
+      if (moved) x.place(start?.spots.get(i) ?? placeAround(i, all.at, n));
+      x.update(cells);
+    });
+    if (moved) { this.crossing = start; if (!start) this.env.shadeAround(0, 0); }
+    if (!old) this.env.setHorizon(true);
+    this.wake();
+  }
+
+  /** Rechnet den jetzigen Anblick so um, dass die neue Insel in der Mitte liegt. Das Bild springt dabei nicht, auch nicht mitten im Flug. */
+  private leave(from: number, to: number) {
+    const c = this.crossing, now = performance.now(), k = c ? this.progress(now) : 1;
+    const spots = new Map<number, Place>([[from, { x: 0, z: 0, turn: 0, scale: 1 }]]);
+    for (const [i, x] of this.neighbours) spots.set(i, x.spot);
+    const goal = spots.get(to)!, up = new THREE.Vector3(0, 1, 0);
+    const shift = (x: number, z: number) => new THREE.Vector3(x - goal.x, 0, z - goal.z).applyAxisAngle(up, -goal.turn).divideScalar(goal.scale);
+    spots.delete(to);
+    for (const [i, s] of spots) { const p = shift(s.x, s.z); spots.set(i, { x: p.x, z: p.z, turn: s.turn - goal.turn, scale: s.scale / goal.scale }); }
+    const look = c ? c.from.clone().multiplyScalar(1 - k) : new THREE.Vector3(), turn = (c ? c.turn * (1 - k) : 0) - goal.turn, short = Math.atan2(Math.sin(turn), Math.cos(turn));
+    return { start: now, ms: 1500 + 700 * (Math.abs(short) / Math.PI), turn: short, far: (c ? c.far ** (1 - k) : 1) / goal.scale, from: shift(look.x, look.z), spots, frames: 0 };
+  }
+  private progress(now: number) {
+    const c = this.crossing!, t = Math.min(1, Math.max(0, (now - c.start) / c.ms));
+    return t * t * (3 - 2 * t);
+  }
+
+  /** Verschiebt die Kamera für dieses eine Bild auf den Flugweg und gibt ihre Richtung zurück. */
+  private drawCrossing(now: number) {
+    const c = this.crossing!, k = this.progress(now), away = this.camera.position.clone().sub(this.controls.target), dip = Math.sin(k * Math.PI);
+    const s = new THREE.Spherical().setFromVector3(away);
+    // Unterwegs etwas tiefer und näher, damit man übers Wasser gleitet.
+    s.theta += c.turn * (1 - k);
+    s.phi = Math.min(1.25, s.phi + dip * 0.2);
+    s.radius *= c.far ** (1 - k) * (1 - dip * 0.1);
+    const at = c.from.clone().multiplyScalar(1 - k).add(this.controls.target), position = this.camera.position.clone(), rotation = this.camera.quaternion.clone();
+    this.camera.position.setFromSpherical(s).add(at);
+    this.camera.lookAt(at);
+    const { at: here, n } = this.around!;
+    for (const [i, x] of this.neighbours) {
+      const a = c.spots.get(i)!, b = placeAround(i, here, n), bend = Math.atan2(Math.sin(b.turn - a.turn), Math.cos(b.turn - a.turn));
+      x.place({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, turn: a.turn + bend * k, scale: a.scale * (b.scale / a.scale) ** k });
+    }
+    this.turnFigures(s.theta);
+    for (const x of this.neighbours.values()) x.tag.material.opacity = Math.max(0, k * 2 - 1);
+    this.renderer.shadowMap.needsUpdate = c.frames++ % 3 === 0;
+    this.env.setDistance(s.radius);
+    this.renderer.render(this.scene, this.camera);
+    this.camera.position.copy(position);
+    this.camera.quaternion.copy(rotation);
+    if (now - c.start < c.ms) return;
+    this.crossing = null;
+    this.env.shadeAround(0, 0);
+    const go = this.waiting;
+    this.waiting = null;
+    go?.();
+  }
+
+  private turnFigures(angle: number) {
+    for (const s of this.slots) if (s.figure) s.figure.rotation.y = angle;
+    for (const x of this.neighbours.values()) x.face(angle);
   }
 
   /** `animate` aus, wenn auf eine andere Insel umgeschaltet wird. */
@@ -261,6 +349,15 @@ export class BoardScene {
     return hits.find((i) => this.slots[i].ring.visible) ?? hits[0] ?? null;
   }
 
+  /** Nachbarinsel unter einem Bildschirmpunkt; das Schild zählt mit. */
+  private pickIsland(clientX: number, clientY: number): number | null {
+    const r = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2), this.camera);
+    const sea = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    for (const [i, x] of this.neighbours) if (ray.intersectObject(x.tag).length || (sea && Math.hypot(sea.x - x.root.position.x, sea.z - x.root.position.z) < 4.2)) return i;
+    return null;
+  }
+
   /** Bildschirmpunkt eines Feldes, auf Wunsch über dessen Stapel. */
   project(cell: number, above = false) {
     const s = this.slots[cell];
@@ -272,6 +369,11 @@ export class BoardScene {
   /** Fliegt zu höchstens `most` Tieren (sonst zu den höchsten Stapeln) und zurück. Gibt eine Funktion zum Abbrechen zurück. */
   tour(most: number, done: () => void): () => void {
     this.endTour();
+    if (this.crossing) {
+      let stop = () => { this.waiting = null; };
+      this.waiting = () => { stop = this.tour(most, done); };
+      return () => stop();
+    }
     if (reduced()) { const t = setTimeout(done, 3500); return () => clearTimeout(t); }
     const settled = this.slots.filter((s) => s.figure);
     const tall = this.slots.filter((s) => s.stack.length && !s.figure).sort((a, b) => stackHeight(b.stack) - stackHeight(a.stack));
@@ -376,14 +478,17 @@ export class BoardScene {
       // Tiere schauen immer zur Kamera, damit man sie aus jeder Richtung erkennt.
       const facing = this.controls.getAzimuthalAngle();
       if (flying) this.fly(now);
-      else for (const s of this.slots) if (s.figure) s.figure.rotation.y = facing;
+      else this.turnFigures(facing);
       if (this.ambient) {
         this.env.tick(now / 1000);
         for (const s of this.slots) if (s.smoke.length) this.drift(s, now / 1000);
       }
-      this.env.setDistance(this.camera.position.distanceTo(this.controls.target));
-      this.renderer.shadowMap.needsUpdate = this.flight ? this.flight.frames++ % 4 === 0 : busy || moving;
-      this.renderer.render(this.scene, this.camera);
+      if (this.crossing && !flying) { this.drawCrossing(now); this.dirty = true; }
+      else {
+        this.env.setDistance(this.camera.position.distanceTo(this.controls.target));
+        this.renderer.shadowMap.needsUpdate = this.flight ? this.flight.frames++ % 4 === 0 : busy || moving;
+        this.renderer.render(this.scene, this.camera);
+      }
       if (this.tweens.length || (moving && !this.controls.autoRotate)) this.dirty = true;
     }
     if (!this.frame && (this.dirty || this.ambient || this.controls.autoRotate)) this.frame = requestAnimationFrame(this.render);
@@ -483,7 +588,9 @@ export class BoardScene {
     this.down = null;
     const cell = tap ? this.pick(e.clientX, e.clientY) : null;
     if (e.pointerType !== 'mouse') this.onHover(null);
-    if (tap) this.onTap(cell ?? -1);
+    if (!tap) return;
+    const island = cell === null ? this.pickIsland(e.clientX, e.clientY) : null;
+    if (island !== null) this.onVisit(island); else this.onTap(cell ?? -1);
   };
   private pointerLeave = (e: PointerEvent) => { if (this.grab?.pulling && e.type === 'pointerleave') return; this.release(null); this.down = null; this.onHover(null); };
 }

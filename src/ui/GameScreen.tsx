@@ -293,6 +293,8 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     },
     onPointerCancel: () => { swipe.current = null; bottomRef.current!.style.transform = ''; },
   };
+  const island = finale?.island ?? watching ?? who;
+  const around = useMemo(() => (names && names.length > 1 ? { islands: game.players.map((p) => p.cells), names, at: island } : null), [game, names, island]);
   /** Tierkarten der Person, deren Insel gerade zu sehen ist. */
   const paw = watching !== null && names && <button type="button" className="paw" aria-label={`Tiere von ${names[watching]} ansehen`} onClick={() => setOpen('animals')}><PawIcon />Tiere</button>;
   const grip = foldable && <button type="button" className={`grip${folded ? ' up' : ''}`} aria-expanded={!folded} aria-label={folded ? 'Steine und Tiere zeigen' : 'Steine und Tiere wegklappen'} onClick={() => fold(!folded)}><FoldIcon /></button>;
@@ -394,7 +396,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
 
   return (
     <EnlargeCard.Provider value={setBig}><main className={`game${finale ? ' finale-on' : ''}`} ref={root}>
-      <BoardView cells={shown.cells} island={finale?.island ?? watching ?? who} time={time} insets={finale ? FINALE_INSETS : insets} highlights={targets} settling={!!settling} sceneRef={scene} onTap={tap} onHover={setHover} movable={movable} loose={loose} building={me.building && watching === null} grab={grab}
+      <BoardView cells={shown.cells} island={island} around={around} onVisit={(i) => (finale || holding.current ? undefined : setWatching(i === who ? null : i))} time={time} insets={finale ? FINALE_INSETS : insets} highlights={targets} settling={!!settling} sceneRef={scene} onTap={tap} onHover={setHover} movable={movable} loose={loose} building={me.building && watching === null} grab={grab}
         ghost={canPreview ? { cell: hover, stone } : null} />
 
       <div className="head" ref={topRef}>
