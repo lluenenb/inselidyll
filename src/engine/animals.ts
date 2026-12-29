@@ -1,5 +1,5 @@
 import { cellAt, HEXES, orientations, type Hex } from './board';
-import { landscape, type Cell, type Kind } from './landscape';
+import { landscape, type Cell, type Kind, type Stone } from './landscape';
 
 export interface PatternCell extends Hex { kind: Kind; height?: number }
 export interface AnimalCard {
@@ -62,9 +62,10 @@ const THAILAND: AnimalCard[] = [
   { id: 'monitor', name: 'Bindenwaran', habitat: '**Berg 1** neben Wasser', pattern: [at(0, 0, 'mountain', 1), at(1, 0, 'water')], points: [2, 5, 8, 12] },
 ];
 
-export interface Pack { id: string; name: string; animals: AnimalCard[] }
+/** `stones` kommen zusätzlich in den Beutel, damit die Lebensräume des Pakets nicht zu selten aufgehen. */
+export interface Pack { id: string; name: string; animals: AnimalCard[]; stones: Partial<Record<Stone, number>> }
 /** Zusatzpakete, die man vor einer Partie dazunehmen kann. */
-export const PACKS: Pack[] = [{ id: 'thailand', name: 'Thailand-Paket', animals: THAILAND }];
+export const PACKS: Pack[] = [{ id: 'thailand', name: 'Thailand-Paket', animals: THAILAND, stones: { rock: 5, wood: 4, leaf: 3 } }];
 
 /** Frühere Tiere: kommen nicht mehr ins Spiel, damit begonnene Partien aber zu Ende gespielt werden können. */
 const RETIRED: AnimalCard[] = [

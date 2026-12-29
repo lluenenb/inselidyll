@@ -71,10 +71,11 @@ export const emptyBoard = (): Cell[] => HEXES.map(() => ({ stack: [], animal: nu
 export function newGame(playerCount: number, seed: number, mode: Mode = 'overlap', packs: string[] = []): Game {
   if (playerCount < 1 || playerCount > 5) throw new Error('1 bis 5 Personen');
   const random = rng(seed);
-  const counts = stoneCounts(playerCount);
+  const chosen = PACKS.filter((p) => packs.includes(p.id));
+  const counts = { ...stoneCounts(playerCount) };
+  for (const p of chosen) for (const s of Object.keys(p.stones) as Stone[]) counts[s] += p.stones[s]!;
   const bag = shuffle((Object.keys(counts) as Stone[]).flatMap((s) => Array<Stone>(counts[s]).fill(s)), random);
   // Jedes Tier gibt es nur einmal pro Partie, in zufälliger Reihenfolge.
-  const chosen = PACKS.filter((p) => packs.includes(p.id));
   const deck = shuffle([...ANIMALS, ...chosen.flatMap((p) => p.animals)].map((a) => a.id), random);
   const market: string[] = [];
   while (market.length < MARKET_SIZE) market.push(draw(deck, market)!);

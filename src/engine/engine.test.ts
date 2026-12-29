@@ -173,6 +173,10 @@ describe('Ganze Partien', () => {
     const plain = newGame(5, 3), extra = newGame(5, 3, 'turns', ['thailand', 'gibtsnicht']);
     const ids = (g: Game) => [...g.deck, ...g.market];
     expect(ids(plain)).not.toContain('elephant');
+    const solo = newGame(1, 1, 'overlap', ['thailand']), stones = [...solo.bag, ...solo.displays.flat()], ohne = newGame(1, 1);
+    expect(stones.length).toBe(162);
+    expect(['rock', 'wood', 'leaf'].map((s) => stones.filter((x) => x === s).length)).toEqual([33, 32, 27]);
+    expect([...ohne.bag, ...ohne.displays.flat()].length).toBe(150);
     expect(extra.packs).toEqual(['thailand']);
     expect(new Set(ids(extra)).size).toBe(ANIMALS.length + 8);
     expect(ids(extra)).toContain('elephant');

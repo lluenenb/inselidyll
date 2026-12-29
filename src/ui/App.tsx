@@ -81,7 +81,7 @@ function Menu({ onNew, onResume, onTutorial, onOnline, onProfile }: { onProfile:
       <button type="button" className="round gear" aria-label="Einstellungen" onClick={() => setSettings(true)}><GearIcon /></button>
       <div className="menu-title"><h1>Inselidyll</h1><p>Baue deine Insel und locke Tiere an.</p></div>
       <BoardView cells={cells} time={0.3} insets={insets} spin />
-      <nav className="menu-nav" ref={nav}>
+      <nav className={`menu-nav${asking ? " asking" : ""}`} ref={nav}>
         {asking ? <><h2>Welche Tiere spielen mit?</h2><p>Die 32 Originale sind immer dabei.</p><PackPicker />{saved && <p>Deine laufende Partie geht beim Start verloren.</p>}<button type="button" className="primary" onClick={onNew}>Partie starten</button><button type="button" onClick={() => setAsking(false)}>Zurück</button></>
         : closing ? <><p>Die Partie in Raum {room} wird gelöscht. Wenn du den Raum eröffnet hast, verschwindet sie für alle.</p><button type="button" className="primary" onClick={close}>Löschen und neuer Raum</button><button type="button" onClick={() => { setClosing(false); setError(''); }}>Zurück</button>{error && <p className="error" role="alert">{error}</p>}</> : <>
           {saved && <button type="button" className="primary" onClick={() => onResume(saved)}>Weiterspielen</button>}

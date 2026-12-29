@@ -1,0 +1,12 @@
+.pack-box { border-radius: 22px; } .pack-box .pack { width: 100%; } .pack-box.on { background: #fff; border: 2px solid var(--green); } .pack-box.on > .pack { border-color: transparent; background: none; }
+.pack-more { padding: 0 10px 11px; text-align: center; } .pack-more h3 { font: 600 16px/1.2 var(--display); color: var(--green); margin: 4px 0 5px; }
+.pack-more ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; } .pack-stones { grid-auto-flow: column; grid-auto-columns: 1fr; } .pack-animals { grid-template-columns: repeat(4, 1fr); }
+.pack-more li { font-size: 12.5px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
+.pack-stones li { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 5px; row-gap: 0; padding: 4px 2px 6px; background: var(--tint); border-radius: 15px; } .pack-stones li { grid-auto-flow: row; }
+.pack-stones .stone { width: 34px; height: 31px; object-fit: contain; } .pack-stones b { font: 600 19px var(--display); color: var(--orange-ink); }
+.pack-animals img { display: block; width: 46px; height: 41px; margin: 0 auto; object-fit: contain; }
+.menu-nav.asking { max-height: calc((100dvh - 28px) / var(--z, 1)); overflow-y: auto; overscroll-behavior: contain; z-index: 3; }
+html[data-size=riesig] .pack-animals { grid-template-columns: repeat(3, 1fr); }
+.pack-stones span { grid-column: 1 / -1; }
+.menu:has(.asking) > .round { display: none; }
+html[data-size=riesig] .pack span { hyphens: none; } html[data-size=riesig] .pack-box .pack { grid-template-columns: 34px 1fr auto; padding-inline: 6px 8px; } html[data-size=riesig] .pack-box .pack b { font-size: 14px; } html[data-size=riesig] .pack-stones .stone { width: 27px; height: 25px; }
