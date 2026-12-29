@@ -1,25 +1,29 @@
 import { animal } from '../engine/animals';
 import { score, type Player } from '../engine/game';
-import { BoardScene } from './BoardScene';
+import type { Cell } from '../engine/landscape';
+import { BoardScene, type Insets } from './BoardScene';
 import { animalImage } from './cardArt';
 import { lampGlow, setLampGlow } from './models';
 
 const W = 1200, H = 1500, PANEL = 300;
 const load = (src: string) => new Promise<HTMLImageElement>((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
 
-/** Nur die Insel mit Himmel und Meer, in voller Bildgröße. */
+/** Zeichnet die Insel mit Himmel und Meer in die Fläche. */
+export function paint(x: CanvasRenderingContext2D, scene: BoardScene, host: HTMLElement, cells: Cell[], time: number, w: number, h: number, insets: Insets) {
+  const view = scene.still(cells, time, insets, 2);
+  const [sky, haze] = host.style.background.match(/rgba?\([^)]*\)/g) ?? ['#a9d8e2', '#dff0e8'], g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, sky); g.addColorStop(0.45, haze);
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.drawImage(view, 0, 0, w, h);
+}
+
+/** Nur die Insel, in voller Bildgröße. */
 function drawIsland(x: CanvasRenderingContext2D, player: Player, time: number) {
   const host = document.createElement('div'), glow = lampGlow();
   Object.assign(host.style, { position: 'fixed', left: '-5000px', top: '0', width: `${W / 2}px`, height: `${H / 2}px` });
   document.body.append(host);
   const scene = new BoardScene(host, true); // mit etwas mehr Meer ringsum
-  try {
-    const view = scene.still(player.cells, time, { top: 78, right: 0, bottom: PANEL / 2 + 22 }, 2);
-    const [sky, haze] = host.style.background.match(/rgba?\([^)]*\)/g) ?? ['#a9d8e2', '#dff0e8'], g = x.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, sky); g.addColorStop(0.45, haze);
-    x.fillStyle = g; x.fillRect(0, 0, W, H);
-    x.drawImage(view, 0, 0, W, H);
-  } finally { scene.dispose(); host.remove(); setLampGlow(glow); }
+  try { paint(x, scene, host, player.cells, time, W, H, { top: 78, right: 0, bottom: PANEL / 2 + 22 }); } finally { scene.dispose(); host.remove(); setLampGlow(glow); }
 }
 
 /** Postkarte der Insel mit Punkten und Bewohnern als JPEG. */

@@ -1,4 +1,4 @@
-import type { Game, Player } from '../engine/game';
+import { score, type Game, type Player } from '../engine/game';
 
 /** Eine beendete Partie mit den Inseln aller, gespeichert nur auf diesem Gerät. */
 export interface Memory { date: number; me: number; names?: string[]; looks: string[]; packs: string[]; players: Pick<Player, 'cells' | 'cards'>[] }
@@ -14,4 +14,23 @@ export function rememberIsland(game: Game, me: number, names: string[] | undefin
   if (album.some((m) => JSON.stringify(m.players) === same)) return;
   const next = [{ date: Date.now(), me, names, looks, packs: game.packs ?? [], players }, ...album].slice(0, KEEP);
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ohne Speicher spielbar */ }
+}
+
+/** Die Spieler einer gemerkten Partie so, wie das Spiel sie kennt. */
+export const playersOf = (m: Memory): Player[] => m.players.map((p) => ({ ...p, hand: [], building: false }));
+export const totalsOf = (m: Memory) => playersOf(m).map((p) => score(p).total);
+/** Platz von Person `i`; bei Gleichstand teilen sich mehrere denselben. */
+export const placeOf = (totals: number[], i: number) => totals.filter((n) => n > totals[i]).length + 1;
+
+/** Zahlen fürs Profil. Gezählt wird immer nur die eigene Insel. */
+export function albumStats(album: Memory[]) {
+  const lodgers = new Map<string, number>();
+  let shared = 0, wins = 0, record = 0;
+  for (const m of album) {
+    const totals = totalsOf(m);
+    record = Math.max(record, totals[m.me]);
+    if (totals.length > 1) { shared++; if (placeOf(totals, m.me) === 1) wins++; }
+    for (const c of m.players[m.me].cards) if (c.placed) lodgers.set(c.id, (lodgers.get(c.id) ?? 0) + c.placed);
+  }
+  return { games: album.length, shared, wins, record, lodgers: [...lodgers].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n) };
 }
