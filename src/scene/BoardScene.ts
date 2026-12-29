@@ -101,6 +101,29 @@ export class BoardScene {
     this.renderer.domElement.remove();
   }
 
+  /** Fertiges Standbild ohne Markierungen: alle Bewegungen sind zu Ende, danach lässt sich die Leinwand kopieren. */
+  still(cells: Cell[], time: number, insets: Insets, pixelRatio: number): HTMLCanvasElement {
+    cancelAnimationFrame(this.frame);
+    this.frame = -1; // hält die laufende Schleife an
+    this.renderer.setPixelRatio(pixelRatio);
+    this.resize();
+    this.setBoard(cells, false);
+    this.setInsets(insets);
+    this.env.setTime(time);
+    this.env.tick(2.5);
+    this.links.visible = true;
+    for (const s of this.slots) {
+      const taken = s.model?.getObjectByName('taken');
+      if (taken) taken.visible = false;
+      if (s.smoke.length) this.drift(s, 1.7);
+      if (s.figure) s.figure.rotation.y = this.controls.getAzimuthalAngle();
+    }
+    this.env.setDistance(this.camera.position.distanceTo(this.controls.target));
+    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement;
+  }
+
   /** `animate` aus, wenn auf eine andere Insel umgeschaltet wird. */
   setBoard(cells: Cell[], animate = true) {
     let delay = 0;

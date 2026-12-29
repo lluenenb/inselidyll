@@ -7,12 +7,15 @@ import type { BoardScene, Insets } from '../scene/BoardScene';
 import { animalImage } from '../scene/cardArt';
 import { BoardView } from './BoardView';
 import { AnimalButton, BigCard, CardPopup, EnlargeCard } from './Card';
+import { hasWebGL } from '../scene/webgl';
+import { rememberIsland } from './album';
+import { PhotoSheet } from './PhotoSheet';
 import { ScoreSheet } from './ScoreSheet';
 import { TableAnimals } from './TableAnimals';
 import { Chooser } from './Chooser';
 import { useSize } from './size';
 import { Settings } from './Settings';
-import { FoldIcon, PawIcon, InfoIcon, BackIcon, CheckIcon, MenuIcon, StoneArt, STONE_NAME, UndoIcon } from './icons';
+import { CameraIcon, FoldIcon, PawIcon, InfoIcon, BackIcon, CheckIcon, MenuIcon, StoneArt, STONE_NAME, UndoIcon } from './icons';
 import { Modal } from './Modal';
 import { Finale } from './Finale';
 import { Result } from './Result';
@@ -58,7 +61,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [bubble, setBubble] = useState<{ text: string; x: number; y: number; id: number } | null>(null);
   const [step, setStep] = useState(0);
-  const [open, setOpen] = useState<'menu' | 'rules' | 'points' | 'score' | 'close' | 'settings' | 'animals' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'rules' | 'points' | 'score' | 'close' | 'settings' | 'animals' | 'photo' | null>(null);
   const [big, setBig] = useState<string | null>(null);
   // Weggeklappte Ablage: Die Insel ist frei, unten bleibt nur eine schmale Leiste.
   const [folded, setFolded] = useState(false);
@@ -142,6 +145,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     if (!game.over) { setResult(false); setFinale(null); wasOver.current = false; return; }
     const { total } = score(game.players[who]), best = loadBest();
     if (total > best) saveBest(total);
+    rememberIsland(game, who, names, looks);
     setRecord({ best: Math.max(total, best), isNew: total > best });
     setWatching(null);
     // Wer eine schon beendete Partie öffnet, sieht gleich die Auswertung.
@@ -413,7 +417,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         </section>
         : watching !== null && names ? <section className="shelf line">{paw}<button type="button" className="round" aria-label="Zurück zu deiner Insel" onClick={() => setWatching(null)}><BackIcon /></button>
           <p>Insel von <b>{names[watching]}</b>, {score(shown).total} Punkte</p></section>
-        : game.over ? <section className="shelf line"><button type="button" className="primary wide" onClick={() => setResult(true)}>Auswertung zeigen</button></section>
+        : game.over ? <section className="shelf line"><button type="button" className="primary wide" onClick={() => setResult(true)}>Auswertung zeigen</button>{hasWebGL && <button type="button" className="round" aria-label="Bild der Insel speichern" onClick={() => setOpen('photo')}><CameraIcon /></button>}</section>
         : me.building ? <section className="shelf line">
           <button type="button" className="round undo" aria-label="Rückgängig" onClick={undo} disabled={!actions.length || busy || !!coach}><UndoIcon /></button>
           {me.hand.length ? <>{me.hand.map((s, i) => <button type="button" key={i} className={`piece${i === handIndex && !settling ? ' selected' : ''}`} aria-label={STONE_NAME[s]}
@@ -442,6 +446,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       {drag && stone && !canPreview && <div className="dragged" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}><StoneArt stone={stone} /></div>}
       {open === 'menu' && <Modal title="Pause" onClose={() => setOpen(null)}><div className="actions">
         <button type="button" className="primary" onClick={() => setOpen(null)}>Weiterspielen</button>
+        {hasWebGL && !tutorial && <button type="button" onClick={() => setOpen('photo')}>Bild der Insel</button>}
         <button type="button" onClick={() => setOpen('rules')}>Regeln</button>
         <button type="button" onClick={() => setOpen('settings')}>Einstellungen</button>
         {home}
@@ -451,6 +456,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         <button type="button" className="primary" disabled={busy} onClick={() => { setOpen(null); void online(table!.close(), () => {}); }}>{who === 0 ? 'Löschen und neuer Raum' : 'Verlassen und neuer Raum'}</button>
         <button type="button" onClick={() => setOpen(null)}>Zurück</button></div></Modal>}
       {open === 'settings' && <Settings onClose={() => setOpen(null)} />}
+      {open === 'photo' && <PhotoSheet players={game.players} names={names} looks={looks} who={who} start={watching ?? who} date={new Date()} onClose={() => setOpen(null)} />}
       {open === 'animals' && names && <TableAnimals players={game.players} names={names} looks={looks} who={who} start={watching ?? who} onClose={() => setOpen(null)} />}
       {big && <BigCard card={animal(big)} placed={open === 'animals' ? undefined : shown.cards.find((c) => c.id === big)?.placed} onClose={() => setBig(null)} />}
       {open === 'points' && <Points onClose={() => setOpen(null)} />}
@@ -458,7 +464,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       {open === 'score' && <ScoreSheet players={game.players} names={names} looks={looks} who={who} at={watching ?? who} onPick={(i) => setWatching(i === who ? null : i)} onClose={() => setOpen(null)} />}
       {game.over && finale && <Finale players={game.players} names={names} looks={looks} me={who} sceneRef={scene} onIsland={(island) => setFinale({ island })} onDone={() => { setFinale(null); setResult(true); }} />}
       {game.over && result && <Result onFinale={() => { setResult(false); setFinale({ island: who }); }} looks={looks} scores={game.players.map(score)} me={who} names={names} best={record.best} isRecord={record.isNew}
-        onAgain={!table ? onNew : who === 0 ? () => void online(table.again(), () => setResult(false)) : undefined} onLook={() => setResult(false)} onMenu={onMenu} />}
+        onAgain={!table ? onNew : who === 0 ? () => void online(table.again(), () => setResult(false)) : undefined} onPhoto={hasWebGL ? () => setOpen('photo') : undefined} onLook={() => setResult(false)} onMenu={onMenu} />}
     </main></EnlargeCard.Provider>
   );
 }
