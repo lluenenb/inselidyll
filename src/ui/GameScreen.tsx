@@ -53,7 +53,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [bubble, setBubble] = useState<{ text: string; x: number; y: number; id: number } | null>(null);
   const [step, setStep] = useState(0);
-  const [open, setOpen] = useState<'menu' | 'rules' | 'score' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'rules' | 'score' | 'close' | null>(null);
   const [sound, setSoundState] = useState(soundOn);
   const [result, setResult] = useState(false);
   /** Ende der Partie: Rundflug über die Insel dieser Person, danach die Siegerehrung. */
@@ -89,7 +89,24 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const offer = JSON.stringify(base.displays), cardsOut = base.market.join();
   useEffect(() => setDisplay(null), [offer]);
   useEffect(() => setMarket((m) => (m && cardsOut.split(',').includes(m) ? m : null)), [cardsOut]);
-  useEffect(() => { if (myTake && table) { setWatching(null); say('Du bist dran!'); playSettle(); } }, [myTake, table !== undefined]);
+  // Sind bei jemandem nur noch drei Steine Platz bis zum Ende, kann es die letzte Runde sein.
+  const near = !tutorial && !base.ending && !game.over && Math.min(...base.players.map(freeCells)) <= END_AT_FREE_CELLS + 3;
+  useEffect(() => {
+    if (!myTake) return;
+    if (table) { setWatching(null); say(near ? 'Du bist dran! Das könnte die letzte Runde sein.' : 'Du bist dran!'); playSettle(); }
+    else if (near) say('Das könnte dein letzter Zug sein.');
+  }, [myTake, table !== undefined]);
+  // Sobald das Ende feststeht, sagt das Spiel es allen an. Danach bleibt ein kleiner Hinweis stehen.
+  const took = base.taker === 0 || who < base.taker;
+  const ending = !base.ending || game.over || !table ? '' : myTake || (me.building && took) ? 'Dein letzter Zug!' : 'Letzte Runde!';
+  const [banner, setBanner] = useState('');
+  useEffect(() => {
+    setBanner(ending);
+    if (!ending) return;
+    playSettle();
+    const t = setTimeout(() => setBanner(''), 2600);
+    return () => clearTimeout(t);
+  }, [ending]);
   const live = table?.room.game?.mode === 'turns';
   const active = game.over ? -1 : canTake(game, game.taker) ? game.taker : game.players.findIndex((p) => p.building);
   // Nacheinander: automatisch der Person zusehen, die dran ist.
@@ -296,6 +313,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
             aria-label={`Insel von ${n} ansehen`} onClick={() => setWatching(watching === i ? null : i)}><img src={animalImage(looks[i])} alt="" /><span>{n}</span><b>{score(game.players[i]).total}</b></button>)}</div>}
           <button type="button" className="round" aria-label="Menü" onClick={() => setOpen('menu')}><MenuIcon /></button>
         </div>
+        {ending && <p className="last-round">{ending.replace('!', '')}</p>}
         {coach && <div className="coach" role="status"><p>{coach.text}</p>
           {coach.button && <button type="button" className="primary" onClick={() => (step === STEPS.length - 1 ? onNew() : setStep(step + 1))}>{coach.button}</button>}
           <small>Schritt {step + 1} von {STEPS.length}</small></div>}
@@ -342,12 +360,18 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         </section>}
       </div></div>
 
+      {banner && <div className="banner" key={banner} role="status"><strong>{banner}</strong><span>{banner === 'Letzte Runde!' ? (took ? 'Du bist fertig, die anderen spielen noch zu Ende.' : 'Danach ist die Partie vorbei. Du bist noch einmal dran.') : 'Danach bist du fertig.'}</span></div>}
       {drag && stone && !canPreview && <div className="dragged" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}><StoneArt stone={stone} /></div>}
       {open === 'menu' && <Modal title="Pause" onClose={() => setOpen(null)}><div className="actions">
         <button type="button" className="primary" onClick={() => setOpen(null)}>Weiterspielen</button>
         <button type="button" onClick={() => setOpen('rules')}>Regeln</button>
         <button type="button" aria-pressed={sound} onClick={() => { setSound(!sound); setSoundState(!sound); }}>Naturgeräusche: {sound ? 'an' : 'aus'}</button>
-        {home}</div></Modal>}
+        {home}
+        {table && <button type="button" onClick={() => setOpen('close')}>Partie löschen, neuer Raum</button>}</div></Modal>}
+      {open === 'close' && <Modal title="Partie löschen?" onClose={() => setOpen(null)}><div className="actions">
+        <p>{who === 0 ? 'Die Partie verschwindet für alle im Raum und lässt sich nicht zurückholen.' : `Du verlässt die Partie. Für die anderen bleibt sie bestehen, löschen kann sie nur ${names![0]}.`}</p>
+        <button type="button" className="primary" disabled={busy} onClick={() => { setOpen(null); void online(table!.close(), () => {}); }}>{who === 0 ? 'Löschen und neuer Raum' : 'Verlassen und neuer Raum'}</button>
+        <button type="button" onClick={() => setOpen(null)}>Zurück</button></div></Modal>}
       {open === 'rules' && <Rules onClose={() => setOpen(null)} />}
       {open === 'score' && <Modal title={`${points.total} ${points.total === 1 ? 'Punkt' : 'Punkte'}`} onClose={() => setOpen(null)}>
         <ul className="breakdown">{(Object.keys(points.land) as Kind[]).map((k) => <li key={k}><StoneArt stone={KIND_STONE[k]} /><span>{KIND_NAME[k]}</span><b>{points.land[k]}</b></li>)}

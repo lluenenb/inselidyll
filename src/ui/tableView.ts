@@ -10,4 +10,6 @@ export interface Table {
   draft(actions: Action[]): void;
   nudge(): Promise<void>;
   again(): Promise<void>;
+  /** Löscht die Partie und führt zu einem neuen Raum. */
+  close(): Promise<void>;
 }

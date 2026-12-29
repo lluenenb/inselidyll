@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { follow, lastLook, lastName, rememberLook, rememberName, rememberRoom, send } from '../online/client';
+import { closeRoom, follow, lastLook, lastName, rememberLook, rememberName, rememberRoom, send } from '../online/client';
 import type { Action, Mode } from '../engine/game';
 import { animal } from '../engine/animals';
 import { cleanCode, CODE_LENGTH, looksOf, LOOKS, MAX_PLAYERS, type Request, type RoomView } from '../online/protocol';
@@ -17,7 +17,8 @@ const MODES: { id: Mode; name: string; text: string }[] = [
 ];
 
 /** Raum eröffnen, beitreten, warten und gemeinsam spielen. */
-export function Lobby({ invited, onMenu }: { invited: string; onMenu: () => void }) {
+export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () => void }) {
+  const [invited, setInvited] = useState(link);
   const [room, setRoom] = useState<RoomView | null>(null);
   const [name, setName] = useState(lastName);
   const [look, setLook] = useState(() => (LOOKS.includes(lastLook()) ? lastLook() : LOOKS[Math.floor(Math.random() * LOOKS.length)]));
@@ -51,7 +52,13 @@ export function Lobby({ invited, onMenu }: { invited: string; onMenu: () => void
   // Wer schon im Raum sitzt, landet nach dem Neuladen direkt wieder dort.
   useEffect(() => { if (invited) void ask({ type: 'get', code: invited }).catch(() => {}).finally(() => setBusy(false)); }, []);
   const roomCode = room?.code;
-  useEffect(() => (roomCode ? follow(roomCode, receive) : undefined), [roomCode, receive]);
+  /** Zurück zum Formular für einen neuen Raum. */
+  const reset = useCallback((message = '') => {
+    version.current = 0; drafts.current = { busy: false, next: null };
+    rememberRoom(''); history.replaceState(null, '', location.pathname + location.search);
+    setInvited(''); setCode(''); setRoom(null); setError(message);
+  }, []);
+  useEffect(() => (roomCode ? follow(roomCode, receive, () => reset('Diese Partie wurde gelöscht.')) : undefined), [roomCode, receive, reset]);
 
   const leave = () => { rememberRoom(room?.status === 'playing' ? room.code : ''); history.replaceState(null, '', location.pathname + location.search); onMenu(); };
 
@@ -73,6 +80,7 @@ export function Lobby({ invited, onMenu }: { invited: string; onMenu: () => void
       draft: (actions) => void draft(room.code, actions),
       nudge: () => ask({ type: 'nudge', code: room.code }),
       again: () => ask({ type: 'again', code: room.code }),
+      close: async () => { await closeRoom(room.code); reset(); },
     };
     return <GameScreen start={{ base: room.game, actions: room.game.players[room.me].building ? room.game.draft ?? [] : [] }} table={table} onMenu={leave} onNew={leave} />;
   }

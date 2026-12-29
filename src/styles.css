@@ -223,3 +223,8 @@ dialog::backdrop { background: #2f423866; }
 @keyframes fall { from { transform: translateY(0) rotate(0); } to { transform: translateY(110dvh) rotate(760deg); } }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .step, .step img, .finale .veil, .finale .caption, .podium-on { animation: none; } .finale .veil { display: none; } }
 @media (max-height: 560px) { .p1 .block { min-height: 110px; } .p2 .block { min-height: 88px; } .p3 .block { min-height: 74px; } .step img { max-width: 76px; } .step.p1 img { max-width: 96px; } }
+
+/* Letzte Runde */
+.last-round { justify-self: center; padding: 4px 14px; border-radius: 14px; background: var(--orange-ink); color: #fff; font-weight: 700; font-size: 14px; }
+.banner { position: absolute; z-index: 2; left: 50%; top: 34%; translate: -50% -50%; width: min(88%, 380px); display: grid; gap: 4px; padding: 18px 22px; text-align: center; pointer-events: none; border-radius: 30px; background: #fffaf0f5; box-shadow: var(--shade); animation: rise .45s both; }
+.banner strong { font: 600 32px/1.1 var(--display); color: var(--orange-ink); } .banner span { font-weight: 600; text-wrap: balance; }

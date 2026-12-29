@@ -64,10 +64,22 @@ export async function send(req: Request): Promise<RoomView> {
   return reply;
 }
 
+/** Löscht einen Raum für alle, wenn man ihn eröffnet hat. Sonst wird er nur auf diesem Gerät vergessen. */
+export async function closeRoom(code: string): Promise<void> {
+  try {
+    if (local) await fetch(local, { method: 'POST', headers: { 'x-user': localUser() }, body: JSON.stringify({ type: 'close', code }) });
+    else {
+      const { error } = await (await connect()).from('rooms').delete().eq('code', code);
+      if (error) throw error;
+    }
+  } catch { throw new Error('Die Partie konnte nicht gelöscht werden. Versuche es noch einmal.'); }
+  if (lastRoom() === code) rememberRoom('');
+}
+
 /** Meldet jede Änderung des Raums. Zusätzlich wird regelmäßig nachgefragt, falls die Live-Verbindung abreißt. */
-export function follow(code: string, onView: (v: RoomView) => void): () => void {
+export function follow(code: string, onView: (v: RoomView) => void, onGone: () => void): () => void {
   let stopped = false;
-  const refresh = () => { if (!document.hidden) void send({ type: 'get', code }).then((v) => { if (!stopped) onView(v); }).catch(() => {}); };
+  const refresh = () => { if (!document.hidden) void send({ type: 'get', code }).then((v) => { if (!stopped) onView(v); }).catch((e: Error) => { if (!stopped && e.message.startsWith('Diesen Raum gibt es nicht')) onGone(); }); };
   const timer = setInterval(refresh, local ? 700 : 12_000);
   document.addEventListener('visibilitychange', refresh);
   let leave = () => {};
