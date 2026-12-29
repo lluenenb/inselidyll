@@ -169,6 +169,14 @@ describe('Ganze Partien', () => {
     expect(next.market.filter((_, i) => i !== 2)).toEqual(g.market.filter((_, i) => i !== 2));
     expect(next.skipped).toBe(0);
   });
+  it('Zusatzpaket: kommt nur auf Wunsch dazu, jedes Tier einmal', () => {
+    const plain = newGame(5, 3), extra = newGame(5, 3, 'turns', ['thailand', 'gibtsnicht']);
+    const ids = (g: Game) => [...g.deck, ...g.market];
+    expect(ids(plain)).not.toContain('elephant');
+    expect(extra.packs).toEqual(['thailand']);
+    expect(new Set(ids(extra)).size).toBe(ANIMALS.length + 8);
+    expect(ids(extra)).toContain('elephant');
+  });
   it('überlappend: Person 2 nimmt, während Person 1 baut', () => {
     const g = apply(newGame(2, 1), 0, { type: 'take', display: 0, card: null })!;
     expect(canTake(g, 1)).toBe(true);

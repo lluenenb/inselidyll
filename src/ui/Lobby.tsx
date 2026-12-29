@@ -5,6 +5,7 @@ import { animal } from '../engine/animals';
 import { cleanCode, CODE_LENGTH, looksOf, LOOKS, MAX_PLAYERS, type Request, type RoomView } from '../online/protocol';
 import { animalImage } from '../scene/cardArt';
 import { GameScreen } from './GameScreen';
+import { loadPacks, PackPicker } from './packs';
 import { BackIcon } from './icons';
 import { LookPicker } from './LookPicker';
 import type { Table } from './tableView';
@@ -28,6 +29,7 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
   const [busy, setBusy] = useState(!!invited);
   const [copied, setCopied] = useState(false);
   const [mode, setMode] = useState<Mode>('turns');
+  const [packs, setPacks] = useState(loadPacks);
   const version = useRef(0);
   const drafts = useRef<{ busy: boolean; next: Action[] | null }>({ busy: false, next: null });
 
@@ -109,7 +111,8 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
           <ul className="people">{Array.from({ length: MAX_PLAYERS }, (_, i) => <li key={i} className={room.names[i] ? '' : 'empty'}>
             {room.names[i] ? <><img src={animalImage(looks[i])} alt="" /><span>{room.names[i]}{i === room.me && ' (du)'}</span>{i === room.me && <button type="button" disabled={busy} onClick={() => setPicking(true)}>Tier ändern</button>}</> : <span>Noch frei</span>}</li>)}</ul>
           {room.me === 0 && <div className="modes" role="radiogroup" aria-label="Spielweise">{MODES.map((m) => <button type="button" key={m.id} role="radio" aria-checked={mode === m.id} className={mode === m.id ? 'selected' : ''} onClick={() => setMode(m.id)}><b>{m.name}</b><span>{m.text}</span></button>)}</div>}
-          {room.me === 0 ? <button type="button" className="primary" disabled={busy || room.names.length < 2} onClick={() => void attempt({ type: 'start', code: room.code, mode })}>
+          {room.me === 0 && <PackPicker onChange={setPacks} />}
+          {room.me === 0 ? <button type="button" className="primary" disabled={busy || room.names.length < 2} onClick={() => void attempt({ type: 'start', code: room.code, mode, packs })}>
             {room.names.length < 2 ? 'Warte auf Mitspielende …' : `Mit ${room.names.length} Personen starten`}</button>
             : <p className="calm">{room.names[0]} startet die Partie.</p>}
         </> : <>

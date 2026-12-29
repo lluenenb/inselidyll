@@ -21,7 +21,7 @@ export type Request =
   | { type: 'join'; code: string; name: string; look?: string }
   | { type: 'look'; code: string; look: string }
   | { type: 'get' | 'again' | 'nudge'; code: string }
-  | { type: 'start'; code: string; mode: Mode }
+  | { type: 'start'; code: string; mode: Mode; packs?: string[] }
   /** Zwischenstand beim Bauen, damit die anderen live zusehen. */
   | { type: 'draft'; code: string; actions: Action[] }
   | { type: 'take'; code: string; display: number; card: string | null }

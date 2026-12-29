@@ -1,5 +1,5 @@
 import { HEXES } from './board';
-import { ANIMALS, animal, habitats } from './animals';
+import { ANIMALS, PACKS, animal, habitats } from './animals';
 import { canPlace, scoreLandscape, STONE_COUNTS, type Cell, type LandscapeScore, type Stone } from './landscape';
 
 export interface HeldCard { id: string; placed: number }
@@ -25,6 +25,8 @@ export interface Game {
   mode: Mode;
   /** Wie oft hintereinander Steine ohne Tier genommen wurden. */
   skipped: number;
+  /** Gewählte Zusatzpakete; in älteren Partien nicht gespeichert. */
+  packs?: string[];
   /** Nur bei `turns`: bisherige Bauschritte der Person, die gerade baut, zum Zuschauen. */
   draft?: Action[];
 }
@@ -66,12 +68,13 @@ function draw(deck: string[], market: string[], avoid: string[] = []): string | 
 
 export const emptyBoard = (): Cell[] => HEXES.map(() => ({ stack: [], animal: null }));
 
-export function newGame(playerCount: number, seed: number, mode: Mode = 'overlap'): Game {
+export function newGame(playerCount: number, seed: number, mode: Mode = 'overlap', packs: string[] = []): Game {
   if (playerCount < 1 || playerCount > 5) throw new Error('1 bis 5 Personen');
   const random = rng(seed);
   const bag = shuffle((Object.keys(STONE_COUNTS) as Stone[]).flatMap((s) => Array<Stone>(STONE_COUNTS[s]).fill(s)), random);
   // Jedes Tier gibt es nur einmal pro Partie, in zufälliger Reihenfolge.
-  const deck = shuffle(ANIMALS.map((a) => a.id), random);
+  const chosen = PACKS.filter((p) => packs.includes(p.id));
+  const deck = shuffle([...ANIMALS, ...chosen.flatMap((p) => p.animals)].map((a) => a.id), random);
   const market: string[] = [];
   while (market.length < MARKET_SIZE) market.push(draw(deck, market)!);
   return {
@@ -80,7 +83,7 @@ export function newGame(playerCount: number, seed: number, mode: Mode = 'overlap
     deck,
     market,
     players: Array.from({ length: playerCount }, () => ({ cells: emptyBoard(), cards: [], hand: [], building: false })),
-    taker: 0, round: 1, ending: false, over: false, mode, skipped: 0,
+    taker: 0, round: 1, ending: false, over: false, mode, skipped: 0, packs: chosen.map((p) => p.id),
   };
 }
 

@@ -9,6 +9,7 @@ import { GameScreen } from './GameScreen';
 import { Lobby } from './Lobby';
 import { GearIcon, InfoIcon } from './icons';
 import { Settings } from './Settings';
+import { loadPacks, PackPicker } from './packs';
 import { Points } from './Points';
 import { Rules } from './Rules';
 import { loadBest, loadSession, type Session } from './storage';
@@ -39,7 +40,7 @@ export function App() {
     return () => removeEventListener('hashchange', go);
   }, []);
   const open = (session: Session, tutorial = false) => setScreen({ name: 'game', id: Date.now(), session, tutorial });
-  const fresh = () => open({ base: newGame(1, Math.floor(Math.random() * 2 ** 31)), actions: [] });
+  const fresh = () => open({ base: newGame(1, Math.floor(Math.random() * 2 ** 31), 'overlap', loadPacks()), actions: [] });
   if (screen.name === 'game') {
     return <GameScreen key={screen.id} start={screen.session} tutorial={screen.tutorial} onMenu={() => setScreen({ name: 'menu' })} onNew={fresh} />;
   }
@@ -47,7 +48,7 @@ export function App() {
   return <Menu onOnline={(code) => setScreen({ name: 'online', code })} onNew={fresh} onResume={open} onTutorial={() => open({ base: tutorialGame(), actions: [] }, true)} />;
 }
 
-const MENU_INSETS = { top: 150, right: 0, bottom: 290 };
+const MENU_INSETS = { top: 150, right: 0, bottom: 345 };
 
 function Menu({ onNew, onResume, onTutorial, onOnline }: { onOnline: (code: string) => void; onNew: () => void; onResume: (s: Session) => void; onTutorial: () => void }) {
   const [rules, setRules] = useState(false);
@@ -74,6 +75,7 @@ function Menu({ onNew, onResume, onTutorial, onOnline }: { onOnline: (code: stri
           <button type="button" className={saved ? '' : 'primary'} onClick={() => (saved ? setAsking(true) : onNew())}>{saved ? 'Neue Solo-Partie' : 'Allein spielen'}</button>
           {onlineReady && <button type="button" onClick={() => onOnline(room)}>{room ? `Zurück in Raum ${room}` : 'Zusammen spielen'}</button>}
           {onlineReady && room && <button type="button" onClick={() => setClosing(true)}>Partie löschen, neuer Raum</button>}
+          <PackPicker />
           <div className="pair"><button type="button" onClick={onTutorial}>Tutorial</button><button type="button" onClick={() => setRules(true)}>Regeln</button></div>
           {best > 0 && <p>Dein Rekord: {best} Punkte</p>}</>}
       </nav>

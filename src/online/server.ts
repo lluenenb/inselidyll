@@ -48,7 +48,8 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
     if (r.status === 'playing') fail('Die Partie läuft schon.');
     if (r.members.length < 2) fail('Es braucht mindestens zwei Personen.');
     const mode = req.type === 'start' ? req.mode : r.game?.mode;
-    return { ...r, status: 'playing', game: newGame(r.members.length, randomInt(2 ** 31), mode === 'overlap' ? 'overlap' : 'turns') };
+    const packs = req.type === 'start' ? req.packs : r.game?.packs;
+    return { ...r, status: 'playing', game: newGame(r.members.length, randomInt(2 ** 31), mode === 'overlap' ? 'overlap' : 'turns', Array.isArray(packs) ? packs : []) };
   }
   const g = r.status === 'playing' && r.game ? r.game : fail('Gerade läuft keine Partie.');
   let next: Game;

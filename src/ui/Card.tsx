@@ -48,7 +48,7 @@ export function BigCard({ card, placed, onClose }: { card: AnimalCard; placed?: 
 
 interface AnimalProps { card: AnimalCard; placed?: number; selected?: boolean; ready?: boolean; hint?: boolean; dim?: boolean; onClick: () => void }
 /** Trennstellen für lange Namen auf schmalen Bildschirmen. */
-const HYPHENS: Record<string, string> = { squirrel: 'Eichhörn\u00adchen', bat: 'Fleder\u00admaus', meerkat: 'Erd\u00admännchen', boar: 'Wild\u00adschwein', fennec: 'Wüsten\u00adfuchs', ladybird: 'Marien\u00adkäfer', snowmonkey: 'Schnee\u00adaffe', crocodile: 'Kroko\u00addil', hare: 'Kanin\u00adchen', icewolf: 'Polar\u00adwolf', raccoon: 'Wasch\u00adbär', marmot: 'Murmel\u00adtier', butterfly: 'Schmetter\u00adling', turtle: 'Schild\u00adkröte' };
+const HYPHENS: Record<string, string> = { hornbill: 'Nashorn\u00advogel', buffalo: 'Wasser\u00adbüffel', betta: 'Kampf\u00adfisch', siamcat: 'Siam\u00adkatze', monitor: 'Binden\u00adwaran', squirrel: 'Eichhörn\u00adchen', bat: 'Fleder\u00admaus', meerkat: 'Erd\u00admännchen', boar: 'Wild\u00adschwein', fennec: 'Wüsten\u00adfuchs', ladybird: 'Marien\u00adkäfer', snowmonkey: 'Schnee\u00adaffe', crocodile: 'Kroko\u00addil', hare: 'Kanin\u00adchen', icewolf: 'Polar\u00adwolf', raccoon: 'Wasch\u00adbär', marmot: 'Murmel\u00adtier', butterfly: 'Schmetter\u00adling', turtle: 'Schild\u00adkröte' };
 
 /** Tier in seinem Lebensraum mit Namen; die genaue Karte öffnet sich beim Antippen. */
 export function AnimalButton({ card, placed, selected, ready, hint, dim, onClick }: AnimalProps) {

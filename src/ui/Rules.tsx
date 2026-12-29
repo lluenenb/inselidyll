@@ -1,8 +1,10 @@
-import { ANIMALS } from '../engine/animals';
+import { ANIMALS, PACKS, type AnimalCard } from '../engine/animals';
 import { cardImage } from '../scene/cardArt';
 import { Habitat } from './Card';
 import { Modal } from './Modal';
 import { PointsGrid } from './Points';
+
+const entry = (a: AnimalCard) => <li key={a.id}><b>{a.name}</b><img src={cardImage(a.id)} alt="" width="480" height="320" /><p><Habitat text={a.habitat} /></p><span>{a.points.join(' / ')}</span></li>;
 
 export function Rules({ onClose }: { onClose: () => void }) {
   return (
@@ -22,8 +24,9 @@ export function Rules({ onClose }: { onClose: () => void }) {
       <h3>Tiere</h3>
       <p>Orange umrandet ist der Platz des Tiers. Eine Zahl wie „Baum 2“ verlangt genau diese Höhe. Der gestreifte Sockel heißt: Das Haus darf auf Holz, Stein oder Rot stehen. Jedes Tier gibt es nur einmal pro Partie. Muster darfst du drehen und spiegeln. Das Feld mit dem Tier ist danach gesperrt, die übrigen bleiben frei nutzbar.</p>
       <ul className="rules-animals">
-        {ANIMALS.map((a) => <li key={a.id}><b>{a.name}</b><img src={cardImage(a.id)} alt="" width="480" height="320" /><p><Habitat text={a.habitat} /></p><span>{a.points.join(' / ')}</span></li>)}
+        {ANIMALS.map(entry)}
       </ul>
+      {PACKS.map((p) => <div key={p.id}><h3>{p.name}</h3><p>Diese Tiere kannst du vor einer Partie dazunehmen.</p><ul className="rules-animals">{p.animals.map(entry)}</ul></div>)}
     </Modal>
   );
 }
