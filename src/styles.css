@@ -339,4 +339,3 @@ html[data-roomy] .podium-on > * { zoom: var(--z-bar); }
 .seat.own, .seat.own.selected { background: #d6ecce !important; } .seat.own span { color: #2f6343; } .people-tabs .own { background: #d6ecce; } .people-tabs .own.selected { background: #e6f5e0 !important; }
 /* Quer auf dem Tablet reicht die Höhe nicht für alles: Beim Lesen einer Karte weichen die eigenen Tiere kurz. */
 @media (min-width: 900px) and (max-height: 900px) and (orientation: landscape) { .dock:has(.popup):has(.market) .mine { display: none; } }
-.modal .breakdown ~ .actions { position: sticky; bottom: 10px; margin-top: 12px; box-shadow: 0 0 0 12px var(--panel); border-radius: 20px; background: var(--panel); }

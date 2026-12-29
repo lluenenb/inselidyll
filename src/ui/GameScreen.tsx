@@ -380,7 +380,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
           {names && <div className="seats">{names.map((n, i) => i === who ? <button type="button" key={i} aria-pressed={watching === null} className={`seat own${watching === null ? ' selected' : ''}${active === who ? ' active' : ''}`}
             aria-label={watching === null ? `Du, ${points.total} Punkte, Aufschlüsselung zeigen` : 'Zurück zu deiner Insel'} onClick={() => (watching === null ? setOpen('score') : setWatching(null))}><img src={animalImage(looks[i])} alt="" /><span>Du</span><b key={points.total}>{points.total}</b></button>
             : <button type="button" key={i} aria-pressed={watching === i} className={`seat${watching === i ? ' selected' : ''}${!game.over && (game.players[i].building || waitingFor === i) ? ' active' : ''}`}
-            aria-label={`${n}, ${score(game.players[i]).total} Punkte, Aufschlüsselung und Insel zeigen`} onClick={() => { setWatching(i); setOpen('score'); }}><img src={animalImage(looks[i])} alt="" /><span>{n}</span><b>{score(game.players[i]).total}</b></button>)}</div>}
+            aria-label={watching === i ? `${n}, ${score(game.players[i]).total} Punkte, Aufschlüsselung zeigen` : `Insel von ${n} ansehen`} onClick={() => (watching === i ? setOpen('score') : setWatching(i))}><img src={animalImage(looks[i])} alt="" /><span>{n}</span><b>{score(game.players[i]).total}</b></button>)}</div>}
           <button type="button" className="round" aria-label="Menü" onClick={() => setOpen('menu')}><MenuIcon /></button>
         </div>
         {!coach && <button type="button" className="round info" aria-label="So gibt es Punkte" onClick={() => setOpen('points')}><InfoIcon /></button>}
