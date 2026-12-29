@@ -57,7 +57,7 @@ function label(name: string) {
     x.clearRect(0, 0, 512, 112);
     x.font = font;
     const w = Math.min(500, x.measureText(name).width + 64);
-    x.fillStyle = '#fffaf0ee'; x.beginPath(); x.roundRect(256 - w / 2, 6, w, 100, 50); x.fill();
+    x.fillStyle = '#fffaf0c4'; x.beginPath(); x.roundRect(256 - w / 2, 6, w, 100, 50); x.fill();
     x.fillStyle = '#2f6343'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 256, 60, 440);
     material.map!.colorSpace = THREE.SRGBColorSpace;
     material.map!.needsUpdate = true;
@@ -65,7 +65,7 @@ function label(name: string) {
   draw();
   void document.fonts.load(font, name).then(draw, () => {});
   const s = new THREE.Sprite(material);
-  s.scale.set(4.1, 0.9, 1);
+  s.scale.set(2.35, 0.515, 1);
   s.renderOrder = 5;
   return s;
 }

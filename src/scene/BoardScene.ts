@@ -133,7 +133,7 @@ export class BoardScene {
     return this.renderer.domElement;
   }
 
-  /** Zeigt die Inseln der anderen im Hintergrund. Wechselt `at`, fliegt die Kamera von der alten zur neuen Insel. */
+  /** Zeigt die Inseln der anderen im Hintergrund. Geflogen wird nur, wenn jemand eine Insel in der Ferne antippt; sonst blendet das Bild kurz über. */
   setArchipelago(all: Archipelago | null) {
     const n = all?.islands.length ?? 0;
     if (!all || n < 2) {
@@ -144,7 +144,10 @@ export class BoardScene {
       return;
     }
     const old = this.around, moved = !old || old.at !== all.at || old.n !== n;
-    const start = old && moved && old.n === n && !reduced() && !this.flight ? this.leave(old.at, all.at) : null;
+    const calm = !reduced() && old && moved && old.n === n, tapped = performance.now() - this.tappedAt < 600;
+    const start = calm && tapped && !this.flight ? this.leave(old.at, all.at) : null;
+    if (calm && !start) this.fadeOver();
+    this.tappedAt = -1e9;
     this.around = { at: all.at, n };
     for (const [i, x] of this.neighbours) if (i === all.at || i >= n) { x.dispose(); this.neighbours.delete(i); }
     all.islands.forEach((cells, i) => {
@@ -154,9 +157,23 @@ export class BoardScene {
       if (moved) x.place(start?.spots.get(i) ?? placeAround(i, all.at, n));
       x.update(cells);
     });
-    if (moved) { this.crossing = start; if (!start) this.env.shadeAround(0, 0); }
+    if (moved) { this.crossing = start; if (!start) { this.env.shadeAround(0, 0); for (const x of this.neighbours.values()) x.tag.material.opacity = 1; } }
     if (!old) this.env.setHorizon(true);
     this.wake();
+  }
+
+  private tappedAt = -1e9;
+  /** Legt das letzte Bild über die Szene und blendet es aus. */
+  private fadeOver() {
+    const el = this.renderer.domElement, { clientWidth: w, clientHeight: h } = el;
+    if (!w || !h) return;
+    this.renderer.render(this.scene, this.camera); // die Leinwand ist nur direkt danach lesbar
+    const old = Object.assign(document.createElement('canvas'), { width: Math.min(el.width, w), height: Math.min(el.height, h) });
+    old.getContext('2d')!.drawImage(el, 0, 0, old.width, old.height);
+    Object.assign(old.style, { position: 'absolute', inset: '0', width: `${w}px`, height: `${h}px`, pointerEvents: 'none' });
+    this.host.append(old);
+    const gone = () => old.remove();
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' }).finished.then(gone, gone);
   }
 
   /** Rechnet den jetzigen Anblick so um, dass die neue Insel in der Mitte liegt. Das Bild springt dabei nicht, auch nicht mitten im Flug. */
@@ -590,7 +607,7 @@ export class BoardScene {
     if (e.pointerType !== 'mouse') this.onHover(null);
     if (!tap) return;
     const island = cell === null ? this.pickIsland(e.clientX, e.clientY) : null;
-    if (island !== null) this.onVisit(island); else this.onTap(cell ?? -1);
+    if (island !== null) { this.tappedAt = performance.now(); this.onVisit(island); } else this.onTap(cell ?? -1);
   };
   private pointerLeave = (e: PointerEvent) => { if (this.grab?.pulling && e.type === 'pointerleave') return; this.release(null); this.down = null; this.onHover(null); };
 }
