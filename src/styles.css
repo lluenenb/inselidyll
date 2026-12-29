@@ -137,7 +137,7 @@ button.round { width: 44px; height: 44px; min-height: 0; padding: 0; border-radi
 .error { color: #a5311f; font-weight: 700; text-align: center; }
 
 /* Fenster */
-dialog { border: 0; padding: 0; margin: auto; width: min(100% - 20px, 620px); max-height: calc(100dvh - 24px); border-radius: 26px; color: var(--ink); background: var(--panel); overscroll-behavior: contain; }
+dialog { pointer-events: auto; border: 0; padding: 0; margin: auto; width: min(100% - 20px, 620px); max-height: calc(100dvh - 24px); border-radius: 26px; color: var(--ink); background: var(--panel); overscroll-behavior: contain; }
 dialog::backdrop { background: #2f423866; }
 .modal { padding: 18px 20px 22px; }
 .modal header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -147,8 +147,6 @@ dialog::backdrop { background: #2f423866; }
 .modal ol { padding-left: 22px; margin: 0 0 8px; }
 .modal li { margin-bottom: 6px; }
 .modal ul { list-style: none; margin: 0; padding: 0; }
-.rules-land li { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.rules-land span { display: flex; gap: 3px; }
 .rules-animals { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 12px !important; }
 .rules-animals li { display: grid; justify-items: center; align-content: start; text-align: center; font-size: 14px; line-height: 1.3; gap: 6px; background: var(--tint); border-radius: 16px; padding: 10px 6px; margin: 0; }
 .result-total { font-size: 20px; }
@@ -228,3 +226,19 @@ dialog::backdrop { background: #2f423866; }
 .last-round { justify-self: center; padding: 4px 14px; border-radius: 14px; background: var(--orange-ink); color: #fff; font-weight: 700; font-size: 14px; }
 .banner { position: absolute; z-index: 2; left: 50%; top: 34%; translate: -50% -50%; width: min(88%, 380px); display: grid; gap: 4px; padding: 18px 22px; text-align: center; pointer-events: none; border-radius: 30px; background: #fffaf0f5; box-shadow: var(--shade); animation: rise .45s both; }
 .banner strong { font: 600 32px/1.1 var(--display); color: var(--orange-ink); } .banner span { font-weight: 600; text-wrap: balance; }
+
+/* Punkte-Übersicht */
+.menu > .info { position: absolute; z-index: 2; top: 14px; right: 14px; pointer-events: auto; background: #fffaf0ee; color: var(--green); box-shadow: var(--shade); }
+.pts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pt { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 9px 8px 10px; border-radius: 22px; text-align: center; background: var(--tint); }
+.pt-tree { background: #e3f0d3; } .pt-mountain { background: #e7e8ee; } .pt-water { background: #d8eef7; } .pt-field { background: #fcf1bd; } .pt-building { background: #fbe0d8; }
+.pt.full { grid-column: 1 / -1; }
+.pt h4 { margin: 0; font: 600 18px/1.1 var(--display); } .pt p { font-size: 14px; line-height: 1.25; text-wrap: balance; }
+.pt > img { width: 100%; max-width: 180px; height: auto; }
+.heights { display: flex; justify-content: space-around; width: 100%; max-width: 180px; } .heights b { min-width: 32px; padding: 2px 8px; border-radius: 13px; background: #fffdf6; font: 600 20px/1.25 var(--display); color: var(--orange-ink); }
+.pt-water { grid-template-columns: 1fr 1fr; align-items: center; } .pt-water > img { max-width: 120px; } .pt-water table, .pt-water p { grid-column: 1 / -1; }
+.pt table { border-collapse: separate; border-spacing: 0 2px; width: 100%; font-size: 14px; } .pt th { text-align: left; font-weight: 600; font-size: 13px; padding-left: 6px; } .pt td { padding: 1px 0; text-align: center; white-space: nowrap; }
+.pt tr:last-child > * { background: #fffdf6; } .pt tr:last-child > :first-child { border-radius: 12px 0 0 12px; } .pt tr:last-child > :last-child { border-radius: 0 12px 12px 0; } .pt td b { font: 600 19px/1.4 var(--display); color: var(--orange-ink); }
+.pt.life { grid-template-columns: 48px 1fr; gap: 10px; text-align: left; align-items: center; } .pt.life img { width: 48px; height: 48px; }
+.menu > dialog { position: fixed; }
+.pt-water > h4 { justify-self: end; padding-right: 8px; } .pt-water > img { justify-self: start; }

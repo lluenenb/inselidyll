@@ -2,7 +2,7 @@ import { hasWebGL } from './webgl';
 import * as THREE from 'three';
 import { animal, type AnimalCard, type PatternCell } from '../engine/animals';
 import { center } from '../engine/board';
-import type { Stone } from '../engine/landscape';
+import type { Kind, Stone } from '../engine/landscape';
 import { figure } from './figures';
 import { addLights, lampGlow, occupiedModel, setLampGlow, stackModel, stoneModel, tileModel } from './models';
 
@@ -99,6 +99,25 @@ const STEEP = new THREE.Vector3(0.12, 1, 1).normalize();
 export const cardImage = (id: string) => picture(`karte-${id}`, () => habitat(animal(id)), 480, 320);
 export const habitatImage = (id: string) => picture(`raum-${id}`, () => portrait(animal(id)), 210, 280, STEEP);
 export const animalImage = (id: string) => picture(`tier-${id}`, () => figure(id), 168, 168);
+type Spot = [q: number, r: number, ...stack: Stone[]];
+/** Kleine Landschaften für die Punkte-Übersicht. Bäume und Berge stehen als Dreierreihe nebeneinander. */
+const SCENES: Record<Kind, { spots: Spot[]; apart?: number; size: [number, number] }> = {
+  tree: { spots: [[-1, 0, 'leaf'], [0, 0, 'wood', 'leaf'], [1, 0, 'wood', 'wood', 'leaf']], apart: 1.12, size: [420, 210] },
+  mountain: { spots: [[-1, 0, 'rock'], [0, 0, 'rock', 'rock'], [1, 0, 'rock', 'rock', 'rock']], apart: 1.12, size: [420, 210] },
+  water: { spots: [[-2, 1, 'water'], [-1, 0, 'water'], [0, 0, 'water'], [1, -1, 'water']], size: [420, 170] },
+  field: { spots: [[0, 0, 'field'], [1, 0, 'field']], size: [420, 210] },
+  building: { spots: [[0, 0, 'rock', 'house'], [1, 0, 'field'], [-1, 0, 'water'], [0, 1, 'leaf']], size: [420, 210] },
+};
+export const landImage = (kind: Kind) => picture(`land-${kind}`, () => {
+  const { spots, apart = 1 } = SCENES[kind], land = new THREE.Group();
+  spots.forEach(([q, r, ...stack], i) => {
+    const { x, z } = center({ q, r }), cell = new THREE.Group();
+    cell.position.set(x * apart, 0, z);
+    cell.add(tileModel(), stackModel(stack, 0.5 + (kind === 'building' ? 0 : i)));
+    land.add(cell);
+  });
+  return land;
+}, ...SCENES[kind].size);
 /** Größeres Bild für die Siegerehrung. */
 export const heroImage = (id: string) => picture(`held-${id}`, () => figure(id), 340, 340);
 export const stoneImage = (s: Stone) => picture(`stein-${s}`, () => s === 'house' ? houseIcon() : stackModel([s], 0.5), 160, 144);

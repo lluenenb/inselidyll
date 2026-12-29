@@ -12,6 +12,7 @@ import { BackIcon, CheckIcon, KIND_NAME, KIND_STONE, MenuIcon, StoneArt, STONE_N
 import { Modal } from './Modal';
 import { Finale } from './Finale';
 import { Result } from './Result';
+import { Points } from './Points';
 import { Rules } from './Rules';
 import { playPlace, playSettle, setEvening, setSound, soundOn } from './sound';
 import { loadBest, saveBest, saveSession, type Session } from './storage';
@@ -53,7 +54,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [bubble, setBubble] = useState<{ text: string; x: number; y: number; id: number } | null>(null);
   const [step, setStep] = useState(0);
-  const [open, setOpen] = useState<'menu' | 'rules' | 'score' | 'close' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'rules' | 'points' | 'score' | 'close' | null>(null);
   const [sound, setSoundState] = useState(soundOn);
   const [result, setResult] = useState(false);
   /** Ende der Partie: Rundflug über die Insel dieser Person, danach die Siegerehrung. */
@@ -364,6 +365,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       {drag && stone && !canPreview && <div className="dragged" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}><StoneArt stone={stone} /></div>}
       {open === 'menu' && <Modal title="Pause" onClose={() => setOpen(null)}><div className="actions">
         <button type="button" className="primary" onClick={() => setOpen(null)}>Weiterspielen</button>
+        <button type="button" onClick={() => setOpen('points')}>So gibt es Punkte</button>
         <button type="button" onClick={() => setOpen('rules')}>Regeln</button>
         <button type="button" aria-pressed={sound} onClick={() => { setSound(!sound); setSoundState(!sound); }}>Naturgeräusche: {sound ? 'an' : 'aus'}</button>
         {home}
@@ -372,6 +374,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         <p>{who === 0 ? 'Die Partie verschwindet für alle im Raum und lässt sich nicht zurückholen.' : `Du verlässt die Partie. Für die anderen bleibt sie bestehen, löschen kann sie nur ${names![0]}.`}</p>
         <button type="button" className="primary" disabled={busy} onClick={() => { setOpen(null); void online(table!.close(), () => {}); }}>{who === 0 ? 'Löschen und neuer Raum' : 'Verlassen und neuer Raum'}</button>
         <button type="button" onClick={() => setOpen(null)}>Zurück</button></div></Modal>}
+      {open === 'points' && <Points onClose={() => setOpen(null)} />}
       {open === 'rules' && <Rules onClose={() => setOpen(null)} />}
       {open === 'score' && <Modal title={`${points.total} ${points.total === 1 ? 'Punkt' : 'Punkte'}`} onClose={() => setOpen(null)}>
         <ul className="breakdown">{(Object.keys(points.land) as Kind[]).map((k) => <li key={k}><StoneArt stone={KIND_STONE[k]} /><span>{KIND_NAME[k]}</span><b>{points.land[k]}</b></li>)}

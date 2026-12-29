@@ -1,17 +1,8 @@
 import { ANIMALS } from '../engine/animals';
-import type { Stone } from '../engine/landscape';
 import { cardImage } from '../scene/cardArt';
 import { Habitat } from './Card';
-import { StoneArt } from './icons';
 import { Modal } from './Modal';
-
-const ROWS: { stones: Stone[]; name: string; build: string; points: string }[] = [
-  { stones: ['wood', 'leaf'], name: 'Bäume', build: 'Eine Krone auf 0 bis 2 Stämme. Stämme ohne Krone zählen nicht.', points: 'Höhe 1, 2, 3: 1, 3, 7 Punkte' },
-  { stones: ['rock'], name: 'Berge', build: 'Bis zu drei graue Steine stapeln. Zählt nur neben einem anderen Berg.', points: 'Höhe 1, 2, 3: 1, 3, 7 Punkte' },
-  { stones: ['water'], name: 'Wasser', build: 'Nur am Boden. Nur dein längster Fluss zählt: der kürzeste Weg zwischen seinen zwei entferntesten Enden.', points: 'Länge 2, 3, 4, 5, 6: 2, 5, 8, 11, 15 Punkte, danach je 4 mehr' },
-  { stones: ['field'], name: 'Blumenfelder', build: 'Nur am Boden. Jede zusammenhängende Gruppe ab zwei Feldern zählt einzeln, größere bringen nicht mehr.', points: 'Je Gruppe 5 Punkte' },
-  { stones: ['house'], name: 'Gebäude', build: 'Rot auf Stamm, Berg oder Rot. Ein roter Stein allein am Boden ist nur eine Platte und zählt noch nicht. Ringsum müssen mindestens drei verschiedene Steinarten oben liegen: Krone, Stamm, Berg, Blumen, Rot oder Wasser.', points: 'Je Gebäude 5 Punkte' },
-];
+import { PointsGrid } from './Points';
 
 export function Rules({ onClose }: { onClose: () => void }) {
   return (
@@ -27,10 +18,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
       <p><strong>Nacheinander:</strong> Erst wenn jemand fertig gebaut hat, ist die nächste Person dran. Alle anderen sehen live zu. Nimmt eine ganze Runde lang niemand ein Tier, kommen fünf neue Tiere in die Mitte.</p>
       <p><strong>Nebeneinander:</strong> Du baust in Ruhe, während die nächste Person schon Steine nimmt.</p>
       <h3>Landschaften</h3>
-      <ul className="rules-land">
-        {ROWS.map((r) => <li key={r.name}><span>{r.stones.map((s) => <StoneArt key={s} stone={s} />)}</span>
-          <div><b>{r.name}</b><p>{r.build}</p><strong>{r.points}</strong></div></li>)}
-      </ul>
+      <PointsGrid />
       <h3>Tiere</h3>
       <p>Orange umrandet ist der Platz des Tiers. Eine Zahl wie „Baum 2“ verlangt genau diese Höhe. Ein Gebäude darf auf Stamm, Berg oder Rot stehen. Muster darfst du drehen und spiegeln. Das Feld mit dem Tier ist danach gesperrt, die übrigen bleiben frei nutzbar.</p>
       <ul className="rules-animals">

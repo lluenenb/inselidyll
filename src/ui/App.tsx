@@ -7,6 +7,8 @@ import { closeRoom, lastRoom, onlineReady } from '../online/client';
 import { cleanCode } from '../online/protocol';
 import { GameScreen } from './GameScreen';
 import { Lobby } from './Lobby';
+import { InfoIcon } from './icons';
+import { Points } from './Points';
 import { Rules } from './Rules';
 import { loadBest, loadSession, type Session } from './storage';
 import { tutorialGame } from './tutorial';
@@ -48,6 +50,7 @@ const MENU_INSETS = { top: 150, right: 0, bottom: 290 };
 
 function Menu({ onNew, onResume, onTutorial, onOnline }: { onOnline: (code: string) => void; onNew: () => void; onResume: (s: Session) => void; onTutorial: () => void }) {
   const [rules, setRules] = useState(false);
+  const [points, setPoints] = useState(false);
   const [asking, setAsking] = useState(false);
   const [closing, setClosing] = useState(false);
   const [error, setError] = useState('');
@@ -58,6 +61,7 @@ function Menu({ onNew, onResume, onTutorial, onOnline }: { onOnline: (code: stri
   const cells = useMemo(showcase, []);
   return (
     <main className="menu">
+      <button type="button" className="round info" aria-label="So gibt es Punkte" onClick={() => setPoints(true)}><InfoIcon /></button>
       <div className="menu-title"><h1>Inselidyll</h1><p>Baue deine Insel und locke Tiere an.</p></div>
       <BoardView cells={cells} time={0.3} insets={MENU_INSETS} spin />
       <nav className="menu-nav">
@@ -70,6 +74,7 @@ function Menu({ onNew, onResume, onTutorial, onOnline }: { onOnline: (code: stri
           <div className="pair"><button type="button" onClick={onTutorial}>Tutorial</button><button type="button" onClick={() => setRules(true)}>Regeln</button></div>
           {best > 0 && <p>Dein Rekord: {best} Punkte</p>}</>}
       </nav>
+      {points && <Points onClose={() => setPoints(false)} />}
       {rules && <Rules onClose={() => setRules(false)} />}
     </main>
   );
