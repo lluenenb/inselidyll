@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { animal, habitats } from '../engine/animals';
 import { apply, canAdopt, canTake, END_AT_FREE_CELLS, freeCells, isComplete, MAX_OPEN_CARDS, openCards, score, type Action } from '../engine/game';
 import { lastStepOn, withoutStep } from '../engine/revise';
+import { sync } from '../online/account';
 import { hostOf, looksOf, NUDGE_MS } from '../online/protocol';
 import type { BoardScene, Insets } from '../scene/BoardScene';
 import { animalImage } from '../scene/cardArt';
@@ -175,6 +176,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     const { total } = score(game.players[who]), best = loadBest();
     if (total > best) saveBest(total);
     rememberIsland(game, who, names, looks);
+    void sync().catch(() => {});
     setRecord({ best: Math.max(total, best), isNew: total > best });
     setWatching(null);
     // Wer eine schon beendete Partie öffnet, sieht gleich die Auswertung.

@@ -8,24 +8,30 @@ const local = import.meta.env.VITE_LOCAL_SERVER as string | undefined;
 export const onlineReady = !!((url && key) || local);
 
 /** Mit ?platz=2 in der Adresse ist derselbe Browser eine zweite Person. Gedacht zum Ausprobieren in zwei Tabs. */
-const seat = new URLSearchParams(location.search).get('platz')?.replace(/\W/g, '') ?? '';
+export const seat = new URLSearchParams(location.search).get('platz')?.replace(/\W/g, '') ?? '';
 const ROOM = `hexenhain.raum.v1${seat}`, NAME = `hexenhain.name.v1${seat}`;
-const read = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
-const write = (k: string, v: string) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* ohne Speicher spielbar */ } };
+export const read = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
+export const write = (k: string, v: string) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* ohne Speicher spielbar */ } };
 export const lastRoom = () => read(ROOM);
 export const rememberRoom = (code: string) => write(ROOM, code);
 export const lastName = () => read(NAME);
 const LOOK = `inselidyll.tier.v1${seat}`;
 export const lastLook = () => read(LOOK);
-export const rememberLook = (id: string) => write(LOOK, id);
-export const rememberName = (name: string) => write(NAME, name);
+const EDITED = `inselidyll.geaendert.v1${seat}`;
+/** Wurden Name oder Tier hier geändert, seit das Profil zuletzt abgeglichen wurde? */
+export const profileEdited = (set?: boolean) => { if (set !== undefined) write(EDITED, set ? 'ja' : ''); return !!read(EDITED); };
+const edit = (key: string, value: string) => { if (read(key) !== value) { write(key, value); profileEdited(true); } };
+export const rememberLook = (id: string) => edit(LOOK, id);
+export const rememberName = (name: string) => edit(NAME, name);
+export const forgetName = () => { write(NAME, ''); write(LOOK, ''); profileEdited(false); };
 
 /** Der Server ist erreichbar, lehnt aber ab. Der Text geht so an die Spielenden. */
 class ServerError extends Error {}
 
 let client: SupabaseClient | null = null;
 let uid = '';
-async function connect(): Promise<SupabaseClient> {
+export const forgetUser = () => { uid = ''; };
+export async function connect(): Promise<SupabaseClient> {
   client ??= createClient(url!, key!, seat ? { auth: { storageKey: `inselidyll-platz-${seat}` } } : undefined);
   const { data } = await client.auth.getSession();
   let user = data.session?.user;

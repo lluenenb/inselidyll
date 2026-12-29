@@ -3,6 +3,7 @@ import { cellAt } from '../engine/board';
 import { emptyBoard, newGame } from '../engine/game';
 import type { Stone } from '../engine/landscape';
 import { BoardView } from './BoardView';
+import { sync, SYNCED } from '../online/account';
 import { lastRoom, onlineReady, quitRoom, rememberRoom, send } from '../online/client';
 import { cleanCode, type RoomView } from '../online/protocol';
 import { GameScreen } from './GameScreen';
@@ -44,6 +45,7 @@ export function App() {
     addEventListener('hashchange', go);
     return () => removeEventListener('hashchange', go);
   }, []);
+  useEffect(() => void sync().catch(() => {}), []);
   const open = (session: Session, tutorial = false) => setScreen({ name: 'game', id: Date.now(), session, tutorial });
   const fresh = () => open({ base: newGame(1, Math.floor(Math.random() * 2 ** 31), 'overlap', loadPacks()), actions: [] });
   if (screen.name === 'game') {
@@ -76,8 +78,13 @@ function Menu({ onNew, onResume, onTutorial, onOnline, onProfile }: { onProfile:
     });
   };
   const saved = useMemo(loadSession, []);
-  const best = useMemo(loadBest, []);
-  const islands = useMemo(() => loadAlbum().length, []);
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const seen = () => { setRoom(lastRoom()); refresh((n) => n + 1); };
+    addEventListener(SYNCED, seen);
+    return () => removeEventListener(SYNCED, seen);
+  }, []);
+  const best = loadBest(), islands = loadAlbum().length;
   const cells = useMemo(showcase, []);
   const [insets, setInsets] = useState(() => menuInsets());
   const nav = useRef<HTMLElement>(null);

@@ -1,6 +1,6 @@
 import { score, type Game, type Player } from '../engine/game';
 
-/** Eine beendete Partie mit den Inseln aller, gespeichert nur auf diesem Gerät. */
+/** Eine beendete Partie mit den Inseln aller. Liegt auf diesem Gerät und, mit Profil-Code, auch auf dem Server. */
 export interface Memory { date: number; me: number; names?: string[]; looks: string[]; packs: string[]; players: Pick<Player, 'cells' | 'cards'>[] }
 const KEY = 'inselidyll.album.v1', KEEP = 80;
 
@@ -8,12 +8,23 @@ export function loadAlbum(): Memory[] {
   try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') as Memory[]; } catch { return []; }
 }
 
+export function saveAlbum(album: Memory[]) {
+  try { localStorage.setItem(KEY, JSON.stringify(album.slice(0, KEEP))); } catch { /* ohne Speicher spielbar */ }
+}
+
+/** Legt zwei Sammlungen zusammen, neueste zuerst. Dieselbe Partie von zwei Geräten zählt einmal; `first` gewinnt. */
+export function mergeAlbums(first: Memory[], second: Memory[]): Memory[] {
+  const seen = new Set<string>();
+  return [...first, ...second].filter((m) => {
+    const key = JSON.stringify(m.players.map((p) => [p.cells.map((c) => [c.stack, c.animal]), p.cards.map((c) => [c.id, c.placed])]));
+    return !seen.has(key) && !!seen.add(key);
+  }).sort((a, b) => b.date - a.date).slice(0, KEEP);
+}
+
 /** Merkt sich die Partie; wer eine schon beendete noch einmal öffnet, bekommt keinen zweiten Eintrag. */
 export function rememberIsland(game: Game, me: number, names: string[] | undefined, looks: string[]) {
-  const players = game.players.map(({ cells, cards }) => ({ cells, cards })), same = JSON.stringify(players), album = loadAlbum();
-  if (album.some((m) => JSON.stringify(m.players) === same)) return;
-  const next = [{ date: Date.now(), me, names, looks, packs: game.packs ?? [], players }, ...album].slice(0, KEEP);
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ohne Speicher spielbar */ }
+  const players = game.players.map(({ cells, cards }) => ({ cells, cards }));
+  saveAlbum(mergeAlbums(loadAlbum(), [{ date: Date.now(), me, names, looks, packs: game.packs ?? [], players }]));
 }
 
 /** Die Spieler einer gemerkten Partie so, wie das Spiel sie kennt. */

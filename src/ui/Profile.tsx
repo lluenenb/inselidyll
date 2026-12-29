@@ -1,12 +1,14 @@
 import '../profile.css';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { animal, ANIMALS, PACKS } from '../engine/animals';
+import { accountCode, accountReady, sync, SYNCED } from '../online/account';
 import { lastLook, lastName, rememberLook, rememberName } from '../online/client';
 import { LOOKS } from '../online/protocol';
 import { animalImage } from '../scene/cardArt';
 import type { Insets } from '../scene/BoardScene';
 import { islandThumb } from '../scene/thumbs';
 import { hasWebGL } from '../scene/webgl';
+import { Account } from './Account';
 import { albumStats, loadAlbum, placeOf, playersOf, totalsOf, type Memory } from './album';
 import { BoardView } from './BoardView';
 import { BackIcon, CameraIcon, NextIcon } from './icons';
@@ -24,12 +26,20 @@ const ALL = ANIMALS.length + PACKS.reduce((n, p) => n + p.animals.length, 0);
 
 /** Name, Tier, Zahlen und alle fertigen Inseln dieses Geräts. */
 export function Profile({ onMenu }: { onMenu: () => void }) {
-  const album = useMemo(loadAlbum, []);
+  const [album, setAlbum] = useState(loadAlbum);
   const stats = useMemo(() => albumStats(album), [album]);
   const [name, setName] = useState(lastName);
   const [look, setLook] = useState(ownLook);
+  const [devices, setDevices] = useState(false);
   const [picking, setPicking] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  // Beim Öffnen und Schließen mit dem Server abgleichen, wenn es einen Code gibt.
+  useEffect(() => {
+    const seen = () => { setAlbum((old) => { const now = loadAlbum(); return now.length === old.length && now[0]?.date === old[0]?.date ? old : now; }); if (!(document.activeElement instanceof HTMLInputElement)) { setName(lastName()); setLook(ownLook()); } };
+    addEventListener(SYNCED, seen);
+    void sync().catch(() => {});
+    return () => { removeEventListener(SYNCED, seen); void sync().catch(() => {}); };
+  }, []);
   const list = useRef<HTMLElement>(null), scrolled = useRef(0);
   useLayoutEffect(() => { if (open === null && list.current) list.current.scrollTop = scrolled.current; }, [open]);
   if (open !== null) return <Visit album={album} start={open} onClose={() => setOpen(null)} />;
@@ -42,6 +52,7 @@ export function Profile({ onMenu }: { onMenu: () => void }) {
           <button type="button" aria-label={`Dein Tier: ${animal(look).name}. Ändern`} onClick={() => setPicking(true)}><img src={animalImage(look)} alt="" /><span>Ändern</span></button>
           <label>Dein Name<input value={name} maxLength={16} autoComplete="off" placeholder="Wie heißt du?" onChange={(e) => { setName(e.target.value); rememberName(e.target.value.trim()); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
         </div>
+        {accountReady && <button type="button" className="devices" onClick={() => setDevices(true)}><span>{accountCode() ? 'Mein Profil-Code' : 'Auf anderen Geräten spielen'}<small>{accountCode() ? 'Dein Profil ist gesichert' : 'Code erstellen oder eingeben'}</small></span><NextIcon /></button>}
         <dl className="numbers">
           <div><dd>{record}</dd><dt>Rekord</dt></div>
           <div><dd>{stats.games}</dd><dt>{stats.games === 1 ? 'Insel' : 'Inseln'}</dt></div>
@@ -53,8 +64,9 @@ export function Profile({ onMenu }: { onMenu: () => void }) {
           {album.length ? <ul className="islands">{album.map((m, i) => <Island key={m.date} memory={m} onOpen={() => setOpen(i)} />)}</ul>
           : <p className="calm">Hier ist noch nichts. Sobald du eine Partie zu Ende spielst, steht deine Insel hier und du kannst sie dir jederzeit wieder ansehen.</p>}
         </section>
-        <p className="calm small">Deine Inseln liegen nur auf diesem Gerät, in diesem Browser. Aufgehoben werden die letzten 80.</p>
+        <p className="calm small">Aufgehoben werden die letzten 80 Inseln.</p>
       </div>
+      {devices && <Account islands={album.length} onClose={() => setDevices(false)} onChange={() => { setAlbum(loadAlbum()); setName(lastName()); setLook(ownLook()); }} />}
       {picking && <LookPicker look={look} onPick={(id) => { setLook(id); rememberLook(id); }} onClose={() => setPicking(false)} />}
     </main>
   );
