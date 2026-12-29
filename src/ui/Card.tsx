@@ -15,10 +15,10 @@ const HouseBase = () => <p className="house-base"><i aria-hidden="true" />Haus a
 export const Habitat = ({ text }: { text: string }) => <>{text.split('**').map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t))}</>;
 
 /** Aufgeklappte Tierkarte über der Ablage. */
-export function CardPopup({ card, placed, note, onClose }: { card: AnimalCard; placed?: number; note?: ReactNode; onClose: () => void }) {
+export function CardPopup({ card, placed, note, onTap, onClose }: { card: AnimalCard; placed?: number; note?: ReactNode; onTap?: () => void; onClose: () => void }) {
   const enlarge = useContext(EnlargeCard);
   return (
-    <div className="popup" role="status">
+    <div className="popup" role="status" onClick={(e) => { if (!(e.target as Element).closest('button')) onTap?.(); }}>
       <button type="button" className="enlarge" aria-label={`${card.name} groß ansehen`} onClick={() => enlarge(card.id)}><img src={cardImage(card.id)} alt="" width="480" height="320" /></button>
       <div>
         <h2>{card.name}</h2>

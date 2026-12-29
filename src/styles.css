@@ -269,3 +269,19 @@ html[data-size=gross] .big-card .card-points i { min-width: 44px; } html[data-si
 html[data-size=gross] .popup { grid-template-columns: 112px 1fr; } html[data-size=riesig] .popup { grid-template-columns: 92px 1fr; gap: 9px; } html[data-size=riesig] .popup h2 { font-size: 17px; padding-right: 26px; } html[data-size=riesig] .popup .card-points { gap: 3px; } html[data-size=riesig] .popup .card-points i { min-width: 25px; }
 html[data-size=riesig] .shelf.line { gap: 3px; padding: 7px; } html[data-size=riesig] .shelf.line .round { width: 36px; min-width: 0; height: 40px; min-height: 40px; padding: 0; } html[data-size=riesig] .piece { min-width: 0; padding-inline: 0; font-size: 12.5px; } html[data-size=riesig] .piece .stone { width: 44px; height: 42px; }
 html[data-size=riesig] .market .animal { flex-basis: 64px; }
+
+/* Ablage wegklappen und zurückholen */
+.base { transition: transform .22s; } .base, .base * { touch-action: pan-x; } .base .piece { touch-action: none; }
+.shelf { position: relative; }
+.grip { position: absolute; z-index: 2; left: 50%; top: -15px; translate: -50% 0; width: 68px; height: 30px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 15px; background: #fffaf0; color: var(--green); box-shadow: 0 -2px 7px #2430551f; }
+.grip::before { content: ''; position: absolute; inset: -10px -14px -4px; }
+.grip.up svg, .peek svg { transform: scaleY(-1); }
+.peek { justify-self: center; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 54px; padding: 7px 24px; border: 2.5px solid transparent; border-radius: 27px; background: #fffaf0f5; color: var(--green); box-shadow: var(--shade); font: 600 18px/1.15 var(--display); text-align: left; animation: rise .2s; }
+.peek span { display: grid; } .peek small { font: 600 14px/1.2 'Nunito Variable', sans-serif; color: var(--soft); }
+.peek.turn { border-color: var(--orange); }
+html[data-size=riesig] .peek { font-size: 16px; padding-inline: 18px; }
+html:not([data-size=normal]) .notes > * { zoom: var(--z-bar); }
+/* Sehr groß: Das Bild steht schon auf der Karte darunter, so bleibt der Hinweis flach und die Insel sichtbar. */
+html[data-size=riesig] .popup { grid-template-columns: 1fr; padding: 10px 14px; } html[data-size=riesig] .popup .enlarge { display: none; }
+/* Punkte-Info direkt auf dem Spielbildschirm, unter dem Menü */
+.head > .round.info { position: absolute; right: 12px; top: calc(100% + 6px); pointer-events: auto; background: #fffaf0ee; color: var(--green); box-shadow: var(--shade); zoom: var(--z-bar, 1); }

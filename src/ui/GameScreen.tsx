@@ -9,7 +9,7 @@ import { animalImage } from '../scene/cardArt';
 import { BoardView } from './BoardView';
 import { AnimalButton, BigCard, CardPopup, EnlargeCard } from './Card';
 import { Settings } from './Settings';
-import { BackIcon, CheckIcon, KIND_NAME, KIND_STONE, MenuIcon, StoneArt, STONE_NAME, UndoIcon } from './icons';
+import { FoldIcon, InfoIcon, BackIcon, CheckIcon, KIND_NAME, KIND_STONE, MenuIcon, StoneArt, STONE_NAME, UndoIcon } from './icons';
 import { Modal } from './Modal';
 import { Finale } from './Finale';
 import { Result } from './Result';
@@ -57,6 +57,9 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const [step, setStep] = useState(0);
   const [open, setOpen] = useState<'menu' | 'rules' | 'points' | 'score' | 'close' | 'settings' | null>(null);
   const [big, setBig] = useState<string | null>(null);
+  // Weggeklappte Ablage: Die Insel ist frei, unten bleibt nur eine schmale Leiste.
+  const [folded, setFolded] = useState(false);
+  const swipe = useRef<{ x: number; y: number; dy: number } | null>(null);
   const [result, setResult] = useState(false);
   /** Ende der Partie: Rundflug über die Insel dieser Person, danach die Siegerehrung. */
   const [finale, setFinale] = useState<{ island: number } | null>(null);
@@ -110,6 +113,8 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     return () => clearTimeout(t);
   }, [ending]);
   const live = table?.room.game?.mode === 'turns';
+  // Sobald man selbst etwas tun kann, ist die Ablage wieder da.
+  useEffect(() => setFolded(false), [myTake, me.building]);
   const active = game.over ? -1 : canTake(game, game.taker) ? game.taker : game.players.findIndex((p) => p.building);
   // Nacheinander: automatisch der Person zusehen, die dran ist.
   useEffect(() => { if (live) setWatching(active >= 0 && active !== who ? active : null); }, [live, active, who]);
@@ -220,8 +225,41 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     return next && p ? { text: signed(score(next.players[who]).total - points.total), ...p } : null;
   }, [canPreview, hover, handIndex, game, points, who]);
 
+  const following = watching !== null && !!names && !!live && watching === active;
+  const foldable = !game.over && !coach && (watching === null || following);
+  const fold = (to: boolean) => {
+    if (!foldable) return;
+    setFolded(to);
+    if (to) setReading(null);
+  };
+  /** Ablage nach unten wischen klappt sie weg, nach oben holt sie zurück. Steine behalten ihr eigenes Ziehen. */
+  const swipes = {
+    onPointerDown: (e: RPointerEvent) => { swipe.current = !foldable || (e.target as Element).closest('.piece') ? null : { x: e.clientX, y: e.clientY, dy: 0 }; },
+    onPointerMove: (e: RPointerEvent) => {
+      const w = swipe.current;
+      if (!w) return;
+      const dy = e.clientY - w.y;
+      if (!w.dy && (Math.abs(dy) < 10 || Math.abs(dy) < Math.abs(e.clientX - w.x) * 1.4)) return;
+      w.dy = dy;
+      bottomRef.current!.style.transform = `translateY(${folded ? Math.max(-24, Math.min(0, dy)) : Math.max(0, dy)}px)`;
+    },
+    onPointerUp: () => {
+      const dy = swipe.current?.dy ?? 0;
+      swipe.current = null;
+      bottomRef.current!.style.transform = '';
+      if (dy > 45) fold(true); else if (dy < -14) fold(false);
+    },
+    onPointerCancel: () => { swipe.current = null; bottomRef.current!.style.transform = ''; },
+  };
+  const grip = foldable && <button type="button" className={`grip${folded ? ' up' : ''}`} aria-expanded={!folded} aria-label={folded ? 'Steine und Tiere zeigen' : 'Steine und Tiere wegklappen'} onClick={() => fold(!folded)}><FoldIcon /></button>;
+
   const tap = (cell: number) => {
-    if (watching !== null) return;
+    // Beim Wählen und Zuschauen macht ein Tipp auf die Insel sie frei; beim Bauen gilt das nur neben den Feldern.
+    if (watching !== null || (!me.building && !settling)) return fold(!folded);
+    if (cell < 0) {
+      if (settling || reading) { setSettling(null); setReading(null); } else fold(!folded);
+      return;
+    }
     if (settling) { if (!act({ type: 'settle', card: settling, cell })) setSettling(null); return; }
     if (!me.building || busy) return;
     if (!targets.includes(cell) && lift(cell)) return;
@@ -317,6 +355,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
             aria-label={`Insel von ${n} ansehen`} onClick={() => setWatching(watching === i ? null : i)}><img src={animalImage(looks[i])} alt="" /><span>{n}</span><b>{score(game.players[i]).total}</b></button>)}</div>}
           <button type="button" className="round" aria-label="Menü" onClick={() => setOpen('menu')}><MenuIcon /></button>
         </div>
+        {!coach && <button type="button" className="round info" aria-label="So gibt es Punkte" onClick={() => setOpen('points')}><InfoIcon /></button>}
         {ending && <p className="last-round">{ending.replace('!', '')}</p>}
         {coach && <div className="coach" role="status"><p>{coach.text}</p>
           {coach.button && <button type="button" className="primary" onClick={() => (step === STEPS.length - 1 ? onNew() : setStep(step + 1))}>{coach.button}</button>}
@@ -328,18 +367,19 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       <div className="dock"><div className="notes">
         {toast && <div className="toast" key={toast.id} role="status">{toast.text}</div>}
         {settling && watching === null && !toast && <div className="toast settle" role="status">Tippe auf ein orange markiertes Feld.</div>}
-        {card && !settling && (watching === null || live) && !toast && <CardPopup card={animal(card)} placed={(watching === null ? held : shown.cards.find((c) => c.id === card))?.placed} onClose={() => { setSettling(null); setReading(null); setMarket(null); }}
+        {card && !settling && !folded && (watching === null || live) && !toast && <CardPopup card={animal(card)} placed={(watching === null ? held : shown.cards.find((c) => c.id === card))?.placed} onTap={() => (me.building || !foldable ? setReading(null) : fold(true))} onClose={() => { setSettling(null); setReading(null); setMarket(null); }}
           note={reading && !held && full ? 'Du hast schon vier offene Tiere.' : reading && held && game.market.includes(reading) && myTake && !isComplete(held) ? 'Dieses Tier hast du schon.' : null} />}
-        </div><div className="base" ref={bottomRef}>
-        {mine.length > 0 && watching === null && !game.over && <div className="mine" aria-label="Deine Tiere">{mine.map((c) => <AnimalButton key={c.id} card={animal(c.id)} placed={c.placed} ready={!!spots[c.id]?.length} selected={card === c.id} onClick={() => pressMine(c.id)} />)}</div>}
+        </div><div className="base" ref={bottomRef} {...swipes}>
+        {folded && me.building && watching === null && mine.length > 0 && <button type="button" className="peek" onClick={() => fold(false)}><FoldIcon />Deine Tiere</button>}
+        {mine.length > 0 && watching === null && !game.over && !folded && <div className="mine" aria-label="Deine Tiere">{mine.map((c) => <AnimalButton key={c.id} card={animal(c.id)} placed={c.placed} ready={!!spots[c.id]?.length} selected={card === c.id} onClick={() => pressMine(c.id)} />)}</div>}
 
-        {watching !== null && names && live && watching === active ? <section className="shelf">
+        {following ? <section className="shelf">{grip}
           <div className="follow"><button type="button" className="round" aria-label="Zurück zu deiner Insel" onClick={() => setWatching(null)}><BackIcon /></button>
-            <p><b>{names[active]}</b> {shown.building ? (shown.hand.length ? 'setzt noch' : 'ist gleich fertig') : 'wählt gerade …'}</p>
+            <p><b>{names![active]}</b> {shown.building ? (shown.hand.length ? 'setzt noch' : 'ist gleich fertig') : 'wählt gerade …'}</p>
             {shown.hand.map((s, i) => <StoneArt key={i} stone={s} />)}</div>
-          {!shown.building && <><div className="displays idle">{game.displays.map((d, i) => <div key={i} className="display">{d.map((s, j) => <StoneArt key={j} stone={s} />)}</div>)}</div>
+          {!folded && !shown.building && <><div className="displays idle">{game.displays.map((d, i) => <div key={i} className="display">{d.map((s, j) => <StoneArt key={j} stone={s} />)}</div>)}</div>
             <div className="market">{game.market.map((id) => <AnimalButton key={id} card={animal(id)} selected={reading === id} onClick={() => setReading(reading === id ? null : id)} />)}</div></>}
-          {shown.building && shown.cards.some((c) => !isComplete(c)) && <div className="mine">{shown.cards.filter((c) => !isComplete(c)).map((c) => <AnimalButton key={c.id} card={animal(c.id)} placed={c.placed} selected={reading === c.id} onClick={() => setReading(reading === c.id ? null : c.id)} />)}</div>}
+          {!folded && shown.building && shown.cards.some((c) => !isComplete(c)) && <div className="mine">{shown.cards.filter((c) => !isComplete(c)).map((c) => <AnimalButton key={c.id} card={animal(c.id)} placed={c.placed} selected={reading === c.id} onClick={() => setReading(reading === c.id ? null : c.id)} />)}</div>}
           {stalled && <button type="button" disabled={busy} onClick={() => void online(table!.nudge(), () => {})}>Computer ziehen lassen</button>}
         </section>
         : watching !== null && names ? <section className="shelf line"><button type="button" className="round" aria-label="Zurück zu deiner Insel" onClick={() => setWatching(null)}><BackIcon /></button>
@@ -352,7 +392,10 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
             <button type="button" className="round ok" aria-label="Zug beenden" disabled><CheckIcon /></button></>
           : <div className="done"><button type="button" className="primary wide" onClick={finish} disabled={busy}>Zug beenden</button>
             {!coach && <small>Tippe auf einen neuen Stein, um ihn zu verschieben.</small>}</div>}</section>
-        : <section className="shelf">
+        : folded ? <button type="button" className={`peek${myTake ? ' turn' : ''}`} onClick={() => fold(false)}><FoldIcon />
+          {myTake ? <span>{display !== null || market ? 'Weiter auswählen' : 'Steine und Tiere wählen'}{market && <small>{animal(market).name} ist vorgemerkt</small>}</span>
+            : <span>Steine und Tiere ansehen{names && waitingFor >= 0 && waitingFor !== who && <small>{names[waitingFor]} {game.players[waitingFor].building ? 'baut noch' : 'wählt gerade'}</small>}</span>}</button>
+        : <section className="shelf">{grip}
           {!myTake && names && <p className="wait">{waitingFor === who || waitingFor < 0 ? 'Einen Moment …' : `${names[waitingFor]} ${game.players[waitingFor].building ? 'baut noch' : 'wählt gerade'} …`}
             {stalled && <button type="button" disabled={busy} onClick={() => void online(table!.nudge(), () => {})}>Computer ziehen lassen</button>}</p>}
           <div className={`displays${myTake ? '' : ' idle'}`}>{game.displays.map((d, i) => <button type="button" key={i} disabled={!d.length || !myTake || busy} aria-pressed={display === i} aria-label={d.map((s) => STONE_NAME[s]).join(', ')}
@@ -369,7 +412,6 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       {drag && stone && !canPreview && <div className="dragged" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}><StoneArt stone={stone} /></div>}
       {open === 'menu' && <Modal title="Pause" onClose={() => setOpen(null)}><div className="actions">
         <button type="button" className="primary" onClick={() => setOpen(null)}>Weiterspielen</button>
-        <button type="button" onClick={() => setOpen('points')}>So gibt es Punkte</button>
         <button type="button" onClick={() => setOpen('rules')}>Regeln</button>
         <button type="button" onClick={() => setOpen('settings')}>Einstellungen</button>
         {home}

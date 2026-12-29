@@ -16,4 +16,5 @@ export const UndoIcon = icon('M8 5L4 9l4 4M4 9h9a6 6 0 0 1 0 12h-3');
 export const CheckIcon = icon('M5 12.5l4.500 4.500L19 7.500');
 export const BackIcon = icon('M14 6l-6 6 6 6');
 export const GearIcon = () => <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>;
+export const FoldIcon = () => <svg viewBox="0 0 24 12" width="24" height="12" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 3 7 6 7-6" /></svg>;
 export const InfoIcon = () => <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M12 11v7" /><path d="M12 5.8v.1" strokeWidth="3.8" /></svg>;

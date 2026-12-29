@@ -21,6 +21,7 @@ interface Slot { root: THREE.Group; model: THREE.Group | null; hit: THREE.Mesh; 
 
 /** Zeichnet ein Brett und meldet, welches Feld berührt wird. Im Ruhezustand laufen nur die kleinen Bewegungen der Umgebung. */
 export class BoardScene {
+  /** Getipptes Feld oder −1 für Meer und Strand. */
   onTap: (cell: number) => void = () => {};
   onHover: (cell: number | null) => void = () => {};
   /** Ob auf diesem Feld ein gerade gesetzter Stein liegt, den man wegziehen darf. */
@@ -459,7 +460,7 @@ export class BoardScene {
     this.down = null;
     const cell = tap ? this.pick(e.clientX, e.clientY) : null;
     if (e.pointerType !== 'mouse') this.onHover(null);
-    if (cell !== null) this.onTap(cell);
+    if (tap) this.onTap(cell ?? -1);
   };
   private pointerLeave = (e: PointerEvent) => { if (this.grab?.pulling && e.type === 'pointerleave') return; this.release(null); this.down = null; this.onHover(null); };
 }
