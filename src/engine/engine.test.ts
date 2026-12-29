@@ -3,7 +3,7 @@ import { cellAt, HEXES, NEIGHBORS } from './board';
 import { ANIMALS, animal, habitats } from './animals';
 import { botFinish, botTurn } from './bot';
 import { apply, canTake, emptyBoard, freeCells, newGame, score, type Game } from './game';
-import { canPlace, longestRiver, riverPoints, scoreLandscape, STONE_COUNTS, type Cell, type Stone } from './landscape';
+import { canPlace, longestRiver, riverPoints, scoreLandscape, stoneCounts, type Cell, type Stone } from './landscape';
 
 const board = (stacks: [q: number, r: number, ...s: Stone[]][]): Cell[] => {
   const b = emptyBoard();
@@ -18,7 +18,7 @@ describe('Brett', () => {
     NEIGHBORS.forEach((ns, i) => ns.forEach((n) => expect(NEIGHBORS[n]).toContain(i)));
     expect(NEIGHBORS[cellAt(0, 0)]).toHaveLength(6);
   });
-  it('hat 150 Steine', () => expect(Object.values(STONE_COUNTS).reduce((a, b) => a + b)).toBe(150));
+  it('hat bis zu dritt 150 Steine, zu viert 180, zu fünft 225', () => expect([1, 2, 3, 4, 5].map((n) => Object.values(stoneCounts(n)).reduce((a, b) => a + b))).toEqual([150, 150, 150, 180, 225]));
 });
 
 describe('Bauregeln', () => {
@@ -183,14 +183,13 @@ describe('Ganze Partien', () => {
     const h = apply(g, 1, { type: 'take', display: 1, card: null })!;
     expect(h.players.every((p) => p.building)).toBe(true);
   });
-  it('1 bis 5 Personen: endet regelgerecht mit gleich vielen Zügen, zu fünft höchstens 9 Runden', () => {
+  it('1 bis 5 Personen: endet regelgerecht mit gleich vielen Zügen', () => {
     for (let n = 1; n <= 5; n++) for (let seed = 1; seed <= 4; seed++) {
       const { g, turns } = play(n, seed);
       expect(new Set(turns).size).toBe(1);
-      if (n === 5) expect(turns[0]).toBeLessThanOrEqual(9);
       expect(g.bag.length === 0 || g.players.some((p) => freeCells(p) <= 2)).toBe(true);
       const stones = g.bag.length + g.displays.flat().length + g.players.flatMap((p) => p.cells).reduce((s, c) => s + c.stack.length, 0);
-      expect(stones).toBe(150);
+      expect(stones).toBe(Object.values(stoneCounts(n)).reduce((a, b) => a + b));
       g.players.forEach((p) => expect(score(p).total).toBeGreaterThan(0));
     }
   }, 120000);

@@ -1,6 +1,6 @@
 import { HEXES } from './board';
 import { ANIMALS, PACKS, animal, habitats } from './animals';
-import { canPlace, scoreLandscape, STONE_COUNTS, type Cell, type LandscapeScore, type Stone } from './landscape';
+import { canPlace, scoreLandscape, stoneCounts, type Cell, type LandscapeScore, type Stone } from './landscape';
 
 export interface HeldCard { id: string; placed: number }
 export interface Player { cells: Cell[]; cards: HeldCard[]; hand: Stone[]; building: boolean }
@@ -71,7 +71,8 @@ export const emptyBoard = (): Cell[] => HEXES.map(() => ({ stack: [], animal: nu
 export function newGame(playerCount: number, seed: number, mode: Mode = 'overlap', packs: string[] = []): Game {
   if (playerCount < 1 || playerCount > 5) throw new Error('1 bis 5 Personen');
   const random = rng(seed);
-  const bag = shuffle((Object.keys(STONE_COUNTS) as Stone[]).flatMap((s) => Array<Stone>(STONE_COUNTS[s]).fill(s)), random);
+  const counts = stoneCounts(playerCount);
+  const bag = shuffle((Object.keys(counts) as Stone[]).flatMap((s) => Array<Stone>(counts[s]).fill(s)), random);
   // Jedes Tier gibt es nur einmal pro Partie, in zufälliger Reihenfolge.
   const chosen = PACKS.filter((p) => packs.includes(p.id));
   const deck = shuffle([...ANIMALS, ...chosen.flatMap((p) => p.animals)].map((a) => a.id), random);

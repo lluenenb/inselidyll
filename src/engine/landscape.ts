@@ -8,6 +8,10 @@ export interface Cell { stack: Stone[]; animal: string | null }
 export const STONE_COUNTS: Record<Stone, number> = {
   water: 28, rock: 28, wood: 28, leaf: 24, field: 24, house: 18,
 };
+/** Zu viert und zu fünft reichen 150 Steine nicht für volle Inseln; die Mischung bleibt gleich. */
+export const stoneCounts = (players: number): Record<Stone, number> =>
+  players >= 5 ? { water: 42, rock: 42, wood: 42, leaf: 36, field: 36, house: 27 }
+    : players === 4 ? { water: 34, rock: 34, wood: 34, leaf: 28, field: 28, house: 22 } : STONE_COUNTS;
 
 export function canPlace(cell: Cell, stone: Stone): boolean {
   if (cell.animal) return false;
