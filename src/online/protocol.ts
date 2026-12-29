@@ -3,7 +3,7 @@ import type { Action, Game, Mode } from '../engine/game';
 import type { Clock } from './clock';
 
 /** Spielstand eines Raums, auf Wunsch mit Zeit pro Zug. */
-export type OnlineGame = Game & { clock?: Clock };
+export type OnlineGame = Game & { clock?: Clock; /** Plätze, die das Spiel verlassen haben. Dort zieht der Computer. */ left?: number[] };
 export type Status = 'lobby' | 'playing' | 'over';
 /** Was alle in einem Raum sehen. Beutel und Kartenstapel sind darin immer leer. */
 export interface RoomView {
@@ -26,6 +26,8 @@ export type Request =
   | { type: 'join'; code: string; name: string; look?: string }
   | { type: 'look'; code: string; look: string }
   | { type: 'get' | 'again' | 'nudge'; code: string }
+  /** `leave`: nur ich gehe. `close`: Raum für alle löschen. */
+  | { type: 'leave' | 'close'; code: string }
   | { type: 'start'; code: string; mode: Mode; packs?: string[]; seconds?: number | null }
   | { type: 'pause'; code: string; on: boolean }
   /** Die Zeit ist um. Die eigene Person schickt mit, was sie schon gebaut hat. */
@@ -40,6 +42,8 @@ export const MAX_PLAYERS = 5;
 export const LOOKS = FIGURES;
 const STANDARD = ['frog', 'squirrel', 'raccoon', 'hare', 'kingfisher'];
 export const looksOf = (r: { names: string[]; looks?: string[] }) => r.names.map((_, i) => r.looks?.[i] ?? STANDARD[i]);
+/** Den Raum leitet, wer von den Verbliebenen zuerst da war. */
+export const hostOf = (r: { names: string[]; game: OnlineGame | null }) => r.names.findIndex((_, i) => !r.game?.left?.includes(i));
 /** Das Wunschtier, wenn es noch frei ist, sonst ein anderes freies. */
 export const freeLook = (wish: unknown, taken: string[]) => [wish, ...STANDARD, ...LOOKS].find((l): l is string => LOOKS.includes(l as string) && !taken.includes(l as string))!;
 /** Nach dieser Pause darf die Gruppe einen Zug vom Computer spielen lassen. */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { closeRoom, follow, lastLook, lastName, rememberLook, rememberName, rememberRoom, send } from '../online/client';
+import { follow, lastLook, lastName, rememberLook, rememberName, quitRoom, rememberRoom, send } from '../online/client';
 import type { Action, Mode } from '../engine/game';
 import { animal } from '../engine/animals';
 import { cleanCode, CODE_LENGTH, looksOf, LOOKS, MAX_PLAYERS, type Request, type RoomView } from '../online/protocol';
@@ -8,6 +8,7 @@ import { GameScreen } from './GameScreen';
 import { loadPacks, PackPicker } from './packs';
 import { loadSeconds, TimePicker } from './TimePicker';
 import { BackIcon } from './icons';
+import { LeaveSheet } from './LeaveSheet';
 import { LookPicker } from './LookPicker';
 import type { Table } from './tableView';
 
@@ -24,6 +25,7 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
   const [room, setRoom] = useState<RoomView | null>(null);
   const [name, setName] = useState(lastName);
   const [look, setLook] = useState(() => (LOOKS.includes(lastLook()) ? lastLook() : LOOKS[Math.floor(Math.random() * LOOKS.length)]));
+  const [leaving, setLeaving] = useState(false);
   const [picking, setPicking] = useState(false);
   const [code, setCode] = useState(invited);
   const [error, setError] = useState('');
@@ -37,7 +39,7 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
 
   const receive = useCallback((v: RoomView) => {
     // Ältere Nachrichten können nach neueren ankommen.
-    if (v.version < version.current || v.me < 0) return;
+    if (v.version < version.current || v.me < 0 || v.game?.left?.includes(v.me)) return;
     if (v.version === version.current) return;
     version.current = v.version;
     setRoom(v);
@@ -62,9 +64,11 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
     rememberRoom(''); history.replaceState(null, '', location.pathname + location.search);
     setInvited(''); setCode(''); setRoom(null); setError(message);
   }, []);
-  useEffect(() => (roomCode ? follow(roomCode, receive, () => reset('Diese Partie wurde gelöscht.')) : undefined), [roomCode, receive, reset]);
+  useEffect(() => (roomCode ? follow(roomCode, receive, () => reset('Der Raum wurde gelöscht.')) : undefined), [roomCode, receive, reset]);
 
-  const leave = () => { rememberRoom(room?.status === 'playing' ? room.code : ''); history.replaceState(null, '', location.pathname + location.search); onMenu(); };
+  const leave = () => { rememberRoom(room?.code ?? ''); history.replaceState(null, '', location.pathname + location.search); onMenu(); };
+
+  const quit = async (type: 'leave' | 'close') => { await quitRoom(type, room!.code); reset(); onMenu(); };
 
   /** Schickt immer nur den neuesten Zwischenstand; ein verlorener ist nicht schlimm. */
   const draft = async (roomId: string, actions: Action[]) => {
@@ -86,7 +90,7 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
       pause: (on) => ask({ type: 'pause', code: room.code, on }),
       timeout: (actions) => { drafts.current.next = null; return ask({ type: 'timeout', code: room.code, actions }); },
       again: () => ask({ type: 'again', code: room.code }),
-      close: async () => { await closeRoom(room.code); reset(); },
+      quit,
     };
     return <GameScreen start={{ base: room.game, actions: room.game.players[room.me].building ? room.game.draft ?? [] : [] }} table={table} onMenu={leave} onNew={leave} />;
   }
@@ -120,6 +124,7 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
           {room.me === 0 ? <button type="button" className="primary" disabled={busy || room.names.length < 2} onClick={() => void attempt({ type: 'start', code: room.code, mode, packs, seconds })}>
             {room.names.length < 2 ? 'Warte auf Mitspielende …' : `Mit ${room.names.length} Personen starten`}</button>
             : <p className="calm">{room.names[0]} startet die Partie.</p>}
+          <button type="button" disabled={busy} onClick={() => setLeaving(true)}>Raum verlassen</button>
         </> : <>
           <button type="button" className="look" onClick={() => setPicking(true)}><img src={animalImage(look)} alt="" /><span><b>{animal(look).name}</b>Tier ändern</span></button>
           <label>Dein Name<input id="name" value={name} maxLength={16} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
@@ -130,6 +135,7 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
               <button type="button" disabled={busy || !name.trim() || code.length < CODE_LENGTH} onClick={() => { remember(); void attempt({ type: 'join', code, name, look }); }}>Beitreten</button></div></>}
           <p className="calm">2 bis 5 Personen, ohne Anmeldung. Dein Name ist nur im Raum sichtbar.</p>
         </>}
+        {leaving && room && <LeaveSheet room={room} onQuit={quit} onClose={() => setLeaving(false)} />}
         {picking && <LookPicker look={room ? looks[room.me] : look} taken={looks.filter((_, i) => i !== room?.me)} onPick={pick} onClose={() => setPicking(false)} />}
         {error && <p className="error" role="alert">{error}</p>}
       </div>

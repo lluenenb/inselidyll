@@ -3,13 +3,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { animal, habitats } from '../engine/animals';
 import { apply, canAdopt, canTake, END_AT_FREE_CELLS, freeCells, isComplete, MAX_OPEN_CARDS, openCards, score, type Action } from '../engine/game';
 import { lastStepOn, withoutStep } from '../engine/revise';
-import { looksOf, NUDGE_MS } from '../online/protocol';
+import { hostOf, looksOf, NUDGE_MS } from '../online/protocol';
 import type { BoardScene, Insets } from '../scene/BoardScene';
 import { animalImage } from '../scene/cardArt';
 import { BoardView } from './BoardView';
 import { AnimalButton, BigCard, CardPopup, EnlargeCard } from './Card';
 import { hasWebGL } from '../scene/webgl';
 import { rememberIsland } from './album';
+import { LeaveSheet } from './LeaveSheet';
 import { PhotoSheet } from './PhotoSheet';
 import { ScoreSheet } from './ScoreSheet';
 import { TableAnimals } from './TableAnimals';
@@ -29,6 +30,7 @@ import type { Table } from './tableView';
 import { whyNot } from './why';
 import { STEPS } from './tutorial';
 
+const NOBODY: number[] = [];
 interface Props { start: Session; tutorial?: boolean; table?: Table; onMenu: () => void; onNew: () => void }
 
 const signed = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}`;
@@ -63,7 +65,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [bubble, setBubble] = useState<{ text: string; x: number; y: number; id: number } | null>(null);
   const [step, setStep] = useState(0);
-  const [open, setOpen] = useState<'menu' | 'rules' | 'points' | 'score' | 'close' | 'settings' | 'animals' | 'photo' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'rules' | 'points' | 'score' | 'leave' | 'settings' | 'animals' | 'photo' | null>(null);
   const [big, setBig] = useState<string | null>(null);
   // Weggeklappte Ablage: Die Insel ist frei, unten bleibt nur eine schmale Leiste.
   const [folded, setFolded] = useState(false);
@@ -124,6 +126,14 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     const t = setTimeout(() => setBanner(''), 2600);
     return () => clearTimeout(t);
   }, [ending]);
+  // Geht jemand, erfahren es alle anderen.
+  const left = table?.room.game?.left ?? NOBODY, goneBefore = useRef(left);
+  useEffect(() => {
+    const gone = left.filter((i) => !goneBefore.current.includes(i)), back = goneBefore.current.filter((i) => !left.includes(i));
+    goneBefore.current = left;
+    if (gone.length) say(`${gone.map((i) => names?.[i]).join(' und ')} hat das Spiel verlassen.${game.over ? '' : ' Der Computer spielt weiter.'}`);
+    else if (back.length && names?.[back[0]]) say(`${names[back[0]]} ist wieder da.`);
+  }, [left.join()]);
   const live = table?.room.game?.mode === 'turns';
   const clock = table?.room.game?.clock;
   const paused = !!clock?.paused && !base.over;
@@ -392,7 +402,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   // Auf wen wird gewartet? Am Rundenanfang müssen manchmal erst andere fertig bauen.
   const waitingFor = active;
   const stalled = !!table && !clock && !game.over && waitingFor >= 0 && waitingFor !== who && now - table.room.changed > NUDGE_MS;
-  const home = <button type="button" onClick={onMenu}>{table ? 'Raum verlassen' : 'Hauptmenü'}</button>;
+  const home = <button type="button" onClick={onMenu}>Hauptmenü</button>;
 
   return (
     <EnlargeCard.Provider value={setBig}><main className={`game${finale ? ' finale-on' : ''}`} ref={root}>
@@ -404,7 +414,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
           {!names && <button type="button" className="points" aria-label={`${points.total} Punkte, Aufschlüsselung zeigen`} onClick={() => setOpen('score')}><strong key={points.total}>{points.total}</strong><span>{points.total === 1 ? 'Punkt' : 'Punkte'}</span></button>}
           {names && <div className="seats">{names.map((n, i) => i === who ? <button type="button" key={i} aria-pressed={watching === null} className={`seat own${watching === null ? ' selected' : ''}${active === who ? ' active' : ''}`}
             aria-label={watching === null ? `Du, ${points.total} Punkte, Aufschlüsselung zeigen` : 'Zurück zu deiner Insel'} onClick={() => (watching === null ? setOpen('score') : setWatching(null))}>{clock && <Ring clock={clock} who={i} />}<img src={animalImage(looks[i])} alt="" /><span>Du</span><b key={points.total}>{points.total}</b></button>
-            : <button type="button" key={i} aria-pressed={watching === i} className={`seat${watching === i ? ' selected' : ''}${!game.over && (game.players[i].building || waitingFor === i) ? ' active' : ''}`}
+            : <button type="button" key={i} aria-pressed={watching === i} className={`seat${watching === i ? ' selected' : ''}${!game.over && (game.players[i].building || waitingFor === i) ? ' active' : ''}${left.includes(i) ? ' gone' : ''}`}
             aria-label={watching === i ? `${n}, ${score(game.players[i]).total} Punkte, Aufschlüsselung zeigen` : `Insel von ${n} ansehen`} onClick={() => (watching === i ? setOpen('score') : setWatching(i))}>{clock && <Ring clock={clock} who={i} />}<img src={animalImage(looks[i])} alt="" /><span>{n}</span><b>{score(game.players[i]).total}</b></button>)}</div>}
           <button type="button" className="round" aria-label="Menü" onClick={() => setOpen('menu')}><MenuIcon /></button>
         </div>
@@ -473,11 +483,8 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         <button type="button" onClick={() => setOpen('rules')}>Regeln</button>
         <button type="button" onClick={() => setOpen('settings')}>Einstellungen</button>
         {home}
-        {table && <button type="button" onClick={() => setOpen('close')}>Partie löschen, neuer Raum</button>}</div></Modal>}
-      {open === 'close' && <Modal title="Partie löschen?" onClose={() => setOpen(null)}><div className="actions">
-        <p>{who === 0 ? 'Die Partie verschwindet für alle im Raum und lässt sich nicht zurückholen.' : `Du verlässt die Partie. Für die anderen bleibt sie bestehen, löschen kann sie nur ${names![0]}.`}</p>
-        <button type="button" className="primary" disabled={busy} onClick={() => { setOpen(null); void online(table!.close(), () => {}); }}>{who === 0 ? 'Löschen und neuer Raum' : 'Verlassen und neuer Raum'}</button>
-        <button type="button" onClick={() => setOpen(null)}>Zurück</button></div></Modal>}
+        {table && <button type="button" onClick={() => setOpen('leave')}>Spiel verlassen</button>}</div></Modal>}
+      {open === 'leave' && table && <LeaveSheet room={table.room} onQuit={table.quit} onClose={() => setOpen(null)} />}
       {open === 'settings' && <Settings onClose={() => setOpen(null)} />}
       {open === 'photo' && <PhotoSheet players={game.players} names={names} looks={looks} who={who} start={watching ?? who} date={new Date()} onClose={() => setOpen(null)} />}
       {open === 'animals' && names && <TableAnimals players={game.players} names={names} looks={looks} who={who} start={watching ?? who} onClose={() => setOpen(null)} />}
@@ -487,7 +494,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       {open === 'score' && <ScoreSheet players={game.players} names={names} looks={looks} who={who} at={watching ?? who} onPick={(i) => setWatching(i === who ? null : i)} onClose={() => setOpen(null)} />}
       {game.over && finale && <Finale players={game.players} names={names} looks={looks} me={who} sceneRef={scene} onIsland={(island) => setFinale({ island })} onDone={() => { setFinale(null); setResult(true); }} />}
       {game.over && result && <Result onFinale={() => { setResult(false); setFinale({ island: who }); }} looks={looks} scores={game.players.map(score)} me={who} names={names} best={record.best} isRecord={record.isNew}
-        onAgain={!table ? onNew : who === 0 ? () => void online(table.again(), () => setResult(false)) : undefined} onPhoto={hasWebGL ? () => setOpen('photo') : undefined} onLook={() => setResult(false)} onMenu={onMenu} />}
+        host={table && names![hostOf(table.room)]} onAgain={!table ? onNew : who === hostOf(table.room) ? () => void online(table.again(), () => setResult(false)) : undefined} onPhoto={hasWebGL ? () => setOpen('photo') : undefined} onLook={() => setResult(false)} onMenu={onMenu} />}
     </main></EnlargeCard.Provider>
   );
 }

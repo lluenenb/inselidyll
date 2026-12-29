@@ -71,15 +71,9 @@ export async function send(req: Request): Promise<RoomView> {
   return reply;
 }
 
-/** Löscht einen Raum für alle, wenn man ihn eröffnet hat. Sonst wird er nur auf diesem Gerät vergessen. */
-export async function closeRoom(code: string): Promise<void> {
-  try {
-    if (local) await fetch(local, { method: 'POST', headers: { 'x-user': localUser() }, body: JSON.stringify({ type: 'close', code }) });
-    else {
-      const { error } = await (await connect()).from('rooms').delete().eq('code', code);
-      if (error) throw error;
-    }
-  } catch { throw new Error('Die Partie konnte nicht gelöscht werden. Versuche es noch einmal.'); }
+/** Verlässt den Raum oder löscht ihn für alle. Gibt es ihn nicht mehr, ist das Ziel schon erreicht. */
+export async function quitRoom(type: 'leave' | 'close', code: string): Promise<void> {
+  try { await send({ type, code }); } catch (e) { if (!/^(Diesen Raum gibt es nicht|Du gehörst nicht|Du hast dieses Spiel)/.test((e as Error).message)) throw e; }
   if (lastRoom() === code) rememberRoom('');
 }
 
@@ -95,7 +89,10 @@ export function follow(code: string, onView: (v: RoomView) => void, onGone: () =
     const channel = c.channel(`raum-${code}`).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `code=eq.${code}` }, ({ new: r }) => {
       if (Array.isArray(r.members)) onView({ code, version: r.version, status: r.status, names: r.names, looks: looksOf(r as { names: string[]; looks?: string[] }), game: r.game, me: r.members.indexOf(uid), changed: Date.parse(r.changed) });
       else refresh();
-    }).subscribe((status) => { if (status === 'SUBSCRIBED') refresh(); });
+    })
+      // Gelöschte Räume meldet die Datenbank nur mit ihrem Code.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'rooms' }, ({ old }) => { if (old.code === code) refresh(); })
+      .subscribe((status) => { if (status === 'SUBSCRIBED') refresh(); });
     leave = () => void c.removeChannel(channel);
   }).catch(() => {});
   return () => { stopped = true; clearInterval(timer); document.removeEventListener('visibilitychange', refresh); leave(); };

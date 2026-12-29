@@ -14,6 +14,6 @@ export interface Table {
   /** Die Zeit ist um; der Rest des Zugs wird gelost. */
   timeout(actions: Action[]): Promise<void>;
   again(): Promise<void>;
-  /** Löscht die Partie und führt zu einem neuen Raum. */
-  close(): Promise<void>;
+  /** Nur ich gehe, oder der Raum wird für alle gelöscht. Danach geht es ins Hauptmenü. */
+  quit(type: 'leave' | 'close'): Promise<void>;
 }

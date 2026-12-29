@@ -24,6 +24,7 @@ function store(db: Admin): Store {
       p_code: r.code, p_expected: expected, p_status: r.status, p_names: r.names, p_looks: r.looks, p_members: r.members,
       p_game: publicGame(r.game), p_bag: r.game?.bag ?? null, p_deck: r.game?.deck ?? null,
     })),
+    remove: async (code) => { ok(await db.from('rooms').delete().eq('code', code)); },
     async recentRooms(uid) {
       const { count, error } = await db.from('rooms').select('code', { count: 'exact', head: true }).eq('host', uid).gte('created', new Date(Date.now() - 3_600_000).toISOString());
       if (error) throw new Error(error.message);

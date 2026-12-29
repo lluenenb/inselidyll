@@ -16,10 +16,11 @@ export const RANKS: [number, string, string][] = [
 interface Props {
   scores: Score[]; me: number; names?: string[]; looks: string[]; best: number; isRecord: boolean;
   /** Fehlt online für alle, die den Raum nicht eröffnet haben. */
+  host?: string;
   onAgain?: () => void; onPhoto?: () => void; onLook: () => void; onFinale: () => void; onMenu: () => void;
 }
 
-export function Result({ scores, me, names, looks, best, isRecord, onAgain, onPhoto, onLook, onFinale, onMenu }: Props) {
+export function Result({ scores, me, names, looks, best, isRecord, host, onAgain, onPhoto, onLook, onFinale, onMenu }: Props) {
   const score = scores[me];
   // Zu mehreren zeigt ein Tipp auf eine Person deren Verteilung, am Anfang steht die eigene.
   const [at, setAt] = useState(me);
@@ -40,7 +41,7 @@ export function Result({ scores, me, names, looks, best, isRecord, onAgain, onPh
         <p className="result-best">{isRecord ? 'Dein neuer Rekord!' : `Dein Rekord: ${best}`}</p>
         {names && <h3>{at === me ? 'Deine Punkte' : `Punkte von ${names[at]}`}</h3>}
         <ul>{rows.map((r) => <li key={r.name}><span>{r.name}</span><i><em style={{ width: `${(r.n / max) * 100}%`, background: r.color }} /></i><b>{r.n}</b></li>)}</ul>
-        <div className="actions">{onAgain ? <button type="button" className="primary" onClick={onAgain}>Neue Partie</button> : <p>{names?.[0]} kann eine neue Partie starten.</p>}
+        <div className="actions">{onAgain ? <button type="button" className="primary" onClick={onAgain}>Neue Partie</button> : <p>{host} kann eine neue Partie starten.</p>}
           {onPhoto && <button type="button" className="with-icon" onClick={onPhoto}><CameraIcon />Bild der Insel speichern</button>}
           <button type="button" onClick={onFinale}>Rundflug nochmal ansehen</button><button type="button" onClick={onLook}>Insel ansehen</button><button type="button" onClick={onMenu}>Hauptmenü</button></div>
       </div>

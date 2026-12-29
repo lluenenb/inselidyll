@@ -3,10 +3,11 @@ import { cellAt } from '../engine/board';
 import { emptyBoard, newGame } from '../engine/game';
 import type { Stone } from '../engine/landscape';
 import { BoardView } from './BoardView';
-import { closeRoom, lastRoom, onlineReady } from '../online/client';
-import { cleanCode } from '../online/protocol';
+import { lastRoom, onlineReady, quitRoom, rememberRoom, send } from '../online/client';
+import { cleanCode, type RoomView } from '../online/protocol';
 import { GameScreen } from './GameScreen';
 import { Lobby } from './Lobby';
+import { LeaveSheet } from './LeaveSheet';
 import { GearIcon, InfoIcon, NextIcon } from './icons';
 import { Settings } from './Settings';
 import { uiScale } from './size';
@@ -64,13 +65,19 @@ function Menu({ onNew, onResume, onTutorial, onOnline, onProfile }: { onProfile:
   const [points, setPoints] = useState(false);
   const [settings, setSettings] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [closing, setClosing] = useState(false);
+  const [leaving, setLeaving] = useState<RoomView | null>(null);
+  const [room, setRoom] = useState(lastRoom);
   const [error, setError] = useState('');
-  const close = () => { setError(''); void closeRoom(room).then(() => onOnline(''), (e: Error) => setError(e.message)); };
+  /** Erst nachsehen, wer noch im Raum ist. Ist er schon weg, reicht ein kurzer Hinweis. */
+  const leave = () => {
+    setError('');
+    send({ type: 'get', code: room }).then(setLeaving, (e: Error) => {
+      if (/^(Diesen Raum gibt es nicht|Du gehörst nicht|Du hast dieses Spiel)/.test(e.message)) { rememberRoom(''); setRoom(''); setError('Den Raum gibt es nicht mehr.'); } else setError(e.message);
+    });
+  };
   const saved = useMemo(loadSession, []);
   const best = useMemo(loadBest, []);
   const islands = useMemo(() => loadAlbum().length, []);
-  const room = useMemo(lastRoom, []);
   const cells = useMemo(showcase, []);
   const [insets, setInsets] = useState(() => menuInsets());
   const nav = useRef<HTMLElement>(null);
@@ -83,14 +90,16 @@ function Menu({ onNew, onResume, onTutorial, onOnline, onProfile }: { onProfile:
       <BoardView cells={cells} time={0.3} insets={insets} spin />
       <nav className={`menu-nav${asking ? " asking" : ""}`} ref={nav}>
         {asking ? <><h2>Welche Tiere spielen mit?</h2><p>Die 32 Originale sind immer dabei.</p><PackPicker />{saved && <p>Deine laufende Partie geht beim Start verloren.</p>}<button type="button" className="primary" onClick={onNew}>Partie starten</button><button type="button" onClick={() => setAsking(false)}>Zurück</button></>
-        : closing ? <><p>Die Partie in Raum {room} wird gelöscht. Wenn du den Raum eröffnet hast, verschwindet sie für alle.</p><button type="button" className="primary" onClick={close}>Löschen und neuer Raum</button><button type="button" onClick={() => { setClosing(false); setError(''); }}>Zurück</button>{error && <p className="error" role="alert">{error}</p>}</> : <>
+        : <>
           {saved && <button type="button" className="primary" onClick={() => onResume(saved)}>Weiterspielen</button>}
           <button type="button" className={saved ? '' : 'primary'} onClick={() => setAsking(true)}>{saved ? 'Neue Solo-Partie' : 'Allein spielen'}</button>
           {onlineReady && <button type="button" onClick={() => onOnline(room)}>{room ? `Zurück in Raum ${room}` : 'Zusammen spielen'}</button>}
-          {onlineReady && room && <button type="button" onClick={() => setClosing(true)}>Partie löschen, neuer Raum</button>}
+          {onlineReady && room && <button type="button" onClick={leave}>Spiel verlassen</button>}
+          {error && <p role="status">{error}</p>}
           <div className="pair"><button type="button" onClick={onTutorial}>Tutorial</button><button type="button" onClick={() => setRules(true)}>Regeln</button></div>
           <button type="button" className="to-profile" onClick={onProfile}><img src={animalImage(ownLook())} alt="" /><span>Mein Profil<small>{[islands > 0 && `${islands} ${islands === 1 ? 'Insel' : 'Inseln'}`, best > 0 && `Rekord ${best}`].filter(Boolean).join(' · ') || 'Hier sammelst du deine Inseln'}</small></span><NextIcon /></button></>}
       </nav>
+      {leaving && <LeaveSheet room={leaving} onQuit={async (type) => { await quitRoom(type, room); setRoom(''); setLeaving(null); }} onClose={() => setLeaving(null)} />}
       {settings && <Settings onClose={() => setSettings(false)} />}
       {points && <Points onClose={() => setPoints(false)} />}
       {rules && <Rules onClose={() => setRules(false)} />}

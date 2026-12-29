@@ -10,6 +10,7 @@ function memory(): Store & { rooms: Map<string, Room> } {
     load: async (c) => structuredClone(rooms.get(c) ?? null),
     insert: async (r) => (rooms.has(r.code) ? false : (rooms.set(r.code, structuredClone(r)), true)),
     save: async (r, v) => (rooms.get(r.code)?.version !== v ? false : (rooms.set(r.code, structuredClone(r)), true)),
+    remove: async (c) => { rooms.delete(c); },
     recentRooms: async () => 0,
   };
 }
@@ -39,6 +40,42 @@ describe('Online-Raum', () => {
     await expect(handle(store, 'b', { type: 'look', code, look: 'owl' })).rejects.toThrow('vor dem Start');
     store.rooms.get(code)!.looks = [];
     expect((await handle(store, 'a', { type: 'get', code })).looks).toEqual(['frog', 'squirrel']);
+  });
+  it('Wartezimmer verlassen: Platz wird frei, die nächste Person leitet, der letzte löscht', async () => {
+    const { call, store, code } = await table(3);
+    await call(0, { type: 'leave' });
+    expect(store.rooms.get(code)!.names).toEqual(['P1', 'P2']);
+    await expect(call(2, { type: 'close' })).rejects.toThrow('leitet');
+    expect((await call(1, { type: 'start', mode: 'turns' })).game!.players).toHaveLength(2);
+    await call(1, { type: 'leave' });
+    await call(2, { type: 'leave' });
+    expect(store.rooms.size).toBe(0);
+  });
+  for (const mode of ['turns', 'overlap'] as const) it(`Mitten im Spiel gehen (${mode}): der Computer zieht bis zum Ende weiter`, async () => {
+    const { call, store, code } = await table(3);
+    await call(0, { type: 'start', mode, seconds: 30 });
+    await call(0, { type: 'take', display: 0, card: null });
+    await call(0, { type: 'leave' });
+    await expect(call(0, { type: 'get' })).rejects.toThrow('verlassen');
+    await expect(call(0, { type: 'take', display: 0, card: null })).rejects.toThrow('verlassen');
+    const game = () => store.rooms.get(code)!.game!;
+    expect(game().players[0].building).toBe(false);
+    expect(game().taker).toBe(1);
+    await call(2, { type: 'leave' });
+    for (let i = 0; i < 60 && !game().over; i++) {
+      expect(game().clock!.ends[1]).not.toBeNull();
+      await call(1, { type: 'take', display: game().displays.findIndex((d) => d.length), card: null });
+      await call(1, { type: 'finish', actions: botFinish(game(), 1).slice(0, -1) });
+    }
+    expect(store.rooms.get(code)!.status).toBe('over');
+    // Zurück über den Link, danach eine neue Partie nur mit den Anwesenden.
+    await call(2, { type: 'join', name: 'P2' });
+    const again = await call(1, { type: 'again' });
+    expect(again.names).toEqual(['P1', 'P2']);
+    expect(again.game!.players).toHaveLength(2);
+    expect(again.game!.left).toBeUndefined();
+    await call(1, { type: 'close' });
+    expect(store.rooms.size).toBe(0);
   });
   it('verrät Beutel und Kartenstapel nie', async () => {
     const { call, store, code } = await table(2);

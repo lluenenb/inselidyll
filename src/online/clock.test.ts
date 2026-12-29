@@ -10,7 +10,7 @@ async function table(n: number, start: object) {
     load: async (c) => structuredClone(rooms.get(c) ?? null),
     insert: async (r) => !!rooms.set(r.code, structuredClone(r)),
     save: async (r, v) => rooms.get(r.code)?.version === v && !!rooms.set(r.code, structuredClone(r)),
-    recentRooms: async () => 0,
+    remove: async () => {}, recentRooms: async () => 0,
   };
   const { code } = await handle(store, 'u0', { type: 'create', name: 'A' });
   for (let i = 1; i < n; i++) await handle(store, `u${i}`, { type: 'join', code, name: `P${i}` });

@@ -1,7 +1,7 @@
 import { apply, canTake, newGame, type Action, type Game } from '../engine/game';
 import { botFinish, botTurn, randomTurn } from '../engine/bot';
 import { ABANDONED_MS, newClock, OTHERS_WAIT_MS, pauseClock, refillClock, resumeClock, runClock, validSeconds } from './clock';
-import { cleanCode, CODE_LENGTH, CODE_LETTERS, freeLook, looksOf, LOOKS, MAX_PLAYERS, NUDGE_MS, type OnlineGame, type Request, type RoomView, type Status } from './protocol';
+import { cleanCode, hostOf, CODE_LENGTH, CODE_LETTERS, freeLook, looksOf, LOOKS, MAX_PLAYERS, NUDGE_MS, type OnlineGame, type Request, type RoomView, type Status } from './protocol';
 
 export interface Room { code: string; version: number; status: Status; names: string[]; looks: string[]; members: string[]; game: OnlineGame | null; changed: number }
 export interface Store {
@@ -10,6 +10,7 @@ export interface Store {
   insert(room: Room): Promise<boolean>;
   /** false, wenn inzwischen jemand anderes gespeichert hat. */
   save(room: Room, expected: number): Promise<boolean>;
+  remove(code: string): Promise<void>;
   recentRooms(uid: string): Promise<number>;
 }
 
@@ -27,18 +28,45 @@ const randomInt = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] %
 const cleanName = (s: unknown) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, 16) : '') || fail('Bitte gib einen Namen ein.');
 const play = (g: Game, who: number, actions: Action[]): OnlineGame => actions.reduce<OnlineGame>((s, a) => apply(s, who, a) ?? fail('Dieser Zug ist nicht erlaubt.'), g);
 
+/** Zieht für alle, die gegangen sind, bis jemand anderes an der Reihe ist. */
+function playForLeft(r: Room, now: number): Room {
+  const left = r.game?.left ?? [];
+  if (r.status !== 'playing' || !left.length || r.game!.clock?.paused) return r;
+  let g = r.game!;
+  for (let i = 0; i < 12 && !g.over; i++) {
+    const building = left.find((p) => g.players[p].building), who = building ?? (left.includes(g.taker) && canTake(g, g.taker) ? g.taker : -1);
+    if (who < 0) break;
+    if (building !== undefined) delete g.draft;
+    g = play(g, who, building !== undefined ? botFinish(g, who) : botTurn(g, who)!);
+  }
+  if (g === r.game) return r;
+  if (g.clock) g.clock = runClock(g, g.clock, now);
+  return { ...r, game: g, status: g.over ? 'over' : 'playing' };
+}
+
 /** Bauschritte aus einer Anfrage. */
 const readBuild = (actions: unknown): Action[] => (Array.isArray(actions) && actions.length <= 40 && actions.every((a) => a?.type === 'place' || a?.type === 'settle') ? actions : fail('Dieser Zug ist nicht erlaubt.'));
 
-function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | 'get' }>, now: number): Room {
-  const me = r.members.indexOf(uid);
+/** `null`: Der Raum wird gelöscht. */
+function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | 'get' }>, now: number): Room | null {
+  const me = r.members.indexOf(uid), left = r.game?.left ?? [];
   if (req.type === 'join') {
+    // Wer gegangen ist, kann mit dem Link wieder einsteigen.
+    if (left.includes(me)) return { ...r, game: { ...r.game!, left: left.filter((i) => i !== me) } };
     if (me >= 0) return r;
     if (r.status !== 'lobby') fail('Diese Partie läuft schon.');
     if (r.members.length >= MAX_PLAYERS) fail('Der Raum ist voll.');
     return { ...r, names: [...r.names, cleanName(req.name)], looks: [...looksOf(r), freeLook(req.look, looksOf(r))], members: [...r.members, uid] };
   }
   if (me < 0) fail('Du gehörst nicht zu diesem Raum.');
+  if (left.includes(me)) fail('Du hast dieses Spiel verlassen.');
+  if (req.type === 'close') return me === hostOf(r) ? null : fail('Löschen kann nur, wer den Raum leitet.');
+  if (req.type === 'leave') {
+    if (r.members.length - left.length <= 1) return null;
+    if (r.game) return { ...r, game: { ...r.game, left: [...left, me] } };
+    const stay = (_: unknown, i: number) => i !== me;
+    return { ...r, names: r.names.filter(stay), looks: looksOf(r).filter(stay), members: r.members.filter(stay) };
+  }
   if (req.type === 'look') {
     if (r.status !== 'lobby') fail('Dein Tier kannst du nur vor dem Start ändern.');
     const looks = looksOf(r);
@@ -48,8 +76,10 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
     return { ...r, looks };
   }
   if (req.type === 'start' || req.type === 'again') {
-    if (me !== 0) fail('Starten kann nur, wer den Raum eröffnet hat.');
+    if (me !== hostOf(r)) fail('Starten kann nur, wer den Raum eröffnet hat.');
     if (r.status === 'playing') fail('Die Partie läuft schon.');
+    const stay = (_: unknown, i: number) => !left.includes(i);
+    if (left.length) r = { ...r, names: r.names.filter(stay), looks: looksOf(r).filter(stay), members: r.members.filter(stay) };
     if (r.members.length < 2) fail('Es braucht mindestens zwei Personen.');
     const mode = req.type === 'start' ? req.mode : r.game?.mode;
     const packs = req.type === 'start' ? req.packs : r.game?.packs;
@@ -110,10 +140,14 @@ export async function handle(store: Store, uid: string, req: Request, now = Date
   const code = cleanCode(String(req.code ?? ''));
   for (let i = 0; i < 6; i++) {
     const room = await store.load(code) ?? fail('Diesen Raum gibt es nicht. Prüfe den Code.');
-    if (req.type === 'get') return room.members.includes(uid) ? view(room, uid, now) : fail('Du gehörst nicht zu diesem Raum.');
+    if (req.type === 'get') {
+      if (room.game?.left?.includes(room.members.indexOf(uid))) fail('Du hast dieses Spiel verlassen.');
+      return room.members.includes(uid) ? view(room, uid, now) : fail('Du gehörst nicht zu diesem Raum.');
+    }
     const next = change(room, uid, req, now);
     if (next === room) return view(room, uid, now);
-    const saved = { ...next, version: room.version + 1, changed: now };
+    if (!next) { await store.remove(code); return view(room, uid, now); }
+    const saved = { ...playForLeft(next, now), version: room.version + 1, changed: now };
     if (await store.save(saved, room.version)) return view(saved, uid, now);
   }
   return fail('Gerade ist viel los. Versuch es noch einmal.');
