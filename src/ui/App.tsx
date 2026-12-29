@@ -48,7 +48,7 @@ export function App() {
   return <Menu onOnline={(code) => setScreen({ name: 'online', code })} onNew={fresh} onResume={open} onTutorial={() => open({ base: tutorialGame(), actions: [] }, true)} />;
 }
 
-const MENU_INSETS = { top: 150, right: 0, bottom: 345 };
+const MENU_INSETS = { top: 150, right: 0, bottom: 290 };
 
 function Menu({ onNew, onResume, onTutorial, onOnline }: { onOnline: (code: string) => void; onNew: () => void; onResume: (s: Session) => void; onTutorial: () => void }) {
   const [rules, setRules] = useState(false);
@@ -69,13 +69,12 @@ function Menu({ onNew, onResume, onTutorial, onOnline }: { onOnline: (code: stri
       <div className="menu-title"><h1>Inselidyll</h1><p>Baue deine Insel und locke Tiere an.</p></div>
       <BoardView cells={cells} time={0.3} insets={MENU_INSETS} spin />
       <nav className="menu-nav">
-        {asking ? <><p>Deine laufende Partie geht dabei verloren.</p><button type="button" className="primary" onClick={onNew}>Trotzdem neu starten</button><button type="button" onClick={() => setAsking(false)}>Zurück</button></>
+        {asking ? <><h2>Welche Tiere spielen mit?</h2><p>Die 32 Originale sind immer dabei.</p><PackPicker />{saved && <p>Deine laufende Partie geht beim Start verloren.</p>}<button type="button" className="primary" onClick={onNew}>Partie starten</button><button type="button" onClick={() => setAsking(false)}>Zurück</button></>
         : closing ? <><p>Die Partie in Raum {room} wird gelöscht. Wenn du den Raum eröffnet hast, verschwindet sie für alle.</p><button type="button" className="primary" onClick={close}>Löschen und neuer Raum</button><button type="button" onClick={() => { setClosing(false); setError(''); }}>Zurück</button>{error && <p className="error" role="alert">{error}</p>}</> : <>
           {saved && <button type="button" className="primary" onClick={() => onResume(saved)}>Weiterspielen</button>}
-          <button type="button" className={saved ? '' : 'primary'} onClick={() => (saved ? setAsking(true) : onNew())}>{saved ? 'Neue Solo-Partie' : 'Allein spielen'}</button>
+          <button type="button" className={saved ? '' : 'primary'} onClick={() => setAsking(true)}>{saved ? 'Neue Solo-Partie' : 'Allein spielen'}</button>
           {onlineReady && <button type="button" onClick={() => onOnline(room)}>{room ? `Zurück in Raum ${room}` : 'Zusammen spielen'}</button>}
           {onlineReady && room && <button type="button" onClick={() => setClosing(true)}>Partie löschen, neuer Raum</button>}
-          <PackPicker />
           <div className="pair"><button type="button" onClick={onTutorial}>Tutorial</button><button type="button" onClick={() => setRules(true)}>Regeln</button></div>
           {best > 0 && <p>Dein Rekord: {best} Punkte</p>}</>}
       </nav>

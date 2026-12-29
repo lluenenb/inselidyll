@@ -313,3 +313,5 @@ html[data-size=riesig] .mine .animal { flex-basis: 80px; } html[data-size=riesig
 @media (max-height: 760px) { .dots { display: none; } .wide-card img { aspect-ratio: 900 / 500; } html[data-size=riesig] .face { font-size: 13px; } html:not([data-size=normal]) .shelf:has(.tabs) { gap: 7px; padding: 10px 12px; } html:not([data-size=normal]) .shelf:has(.tabs) .wide { min-height: 46px; } }
 @media (max-height: 620px) { .wide-card img { aspect-ratio: 900 / 450; } .face-text { display: none; } }
 html:not([data-size=normal]) .follow { min-height: 44px; } html:not([data-size=normal]) .follow .round { width: 40px; height: 40px; min-height: 40px; } html:not([data-size=normal]) .follow p { font-size: 15px; line-height: 1.2; } html[data-size=riesig] .follow { gap: 5px; } html[data-size=riesig] .follow .stone { width: 36px; }
+.menu-nav h2 { font: 600 22px/1.2 var(--display); text-align: center; }
+html[data-size=riesig] .menu-nav h2 { font-size: 18px; } html[data-size=riesig] .menu-nav p { font-size: 13px; line-height: 1.2; } html[data-size=riesig] .menu-nav { gap: 7px; }
