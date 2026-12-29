@@ -54,6 +54,8 @@ export class BoardScene {
   private down: { x: number; y: number; id: number } | null = null;
   private grab: { cell: number; pulling: boolean } | null = null;
   private observer: ResizeObserver;
+  /** Rundflug am Ende der Partie. */
+  private flight: { start: number; ms: number; orbit: THREE.CatmullRomCurve3; look: THREE.CatmullRomCurve3; home: THREE.Vector3; done: () => void; frames: number } | null = null;
 
   constructor(private host: HTMLElement, private spin = false) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -243,6 +245,69 @@ export class BoardScene {
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
 
+  /** Fliegt zu höchstens `most` Tieren (sonst zu den höchsten Stapeln) und zurück. Gibt eine Funktion zum Abbrechen zurück. */
+  tour(most: number, done: () => void): () => void {
+    this.endTour();
+    if (reduced()) { const t = setTimeout(done, 3500); return () => clearTimeout(t); }
+    const settled = this.slots.filter((s) => s.figure);
+    const tall = this.slots.filter((s) => s.stack.length && !s.figure).sort((a, b) => stackHeight(b.stack) - stackHeight(a.stack));
+    // Tiere gleichmäßig aus der ganzen Insel nehmen, nicht nur aus einer Ecke.
+    const animals = settled.length <= most ? settled : Array.from({ length: most }, (_, i) => settled[Math.floor((i * settled.length) / most)]);
+    const spots = [...animals, ...tall].slice(0, Math.max(animals.length, Math.min(3, most)));
+    // Im Hochformat ist das Bild schmal, dort bleibt die Kamera weiter weg.
+    const reach = 4.1 * Math.min(1.7, Math.max(1, 0.85 / this.camera.aspect)), rise = reach * 0.62;
+    const views = spots.map((s) => {
+      const at = s.root.position.clone().setY(stackHeight(s.stack) + (s.figure ? 0.25 : -0.1));
+      let best = { score: Infinity, angle: 0 };
+      for (let k = 0; k < 16; k++) {
+        const angle = (k / 16) * Math.PI * 2;
+        // Was der Kamera im Weg steht, kostet; von außen auf die Insel zu schauen ist schöner.
+        let score = -0.12 * (Math.sin(angle) * at.x + Math.cos(angle) * at.z);
+        for (const o of this.slots) {
+          if (o === s || !o.stack.length) continue;
+          const dx = o.root.position.x - at.x, dz = o.root.position.z - at.z, along = dx * Math.sin(angle) + dz * Math.cos(angle);
+          if (along < 0.3 || along > 3.4 || Math.abs(dx * Math.cos(angle) - dz * Math.sin(angle)) > 0.6) continue;
+          score += Math.max(0, stackHeight(o.stack) + (o.figure ? 0.5 : 0) - (at.y - 0.2 + (along * rise) / reach)) * 3;
+        }
+        if (score < best.score) best = { score, angle };
+      }
+      return { at, angle: best.angle };
+    });
+    const home = this.camera.position.clone(), centre = this.controls.target.clone(), away = home.clone().sub(centre);
+    const begin = Math.atan2(away.x, away.z), wide = Math.hypot(away.x, away.z), turn = Math.PI * 2;
+    // Einmal ganz herum: jedes Tier kommt dran, wenn die Kamera an seiner besten Seite vorbeikommt.
+    const ahead = (a: number) => begin + ((((a - begin) % turn) + turn) % turn);
+    views.sort((a, b) => ahead(a.angle) - ahead(b.angle));
+    this.controls.enabled = false;
+    this.flight = {
+      start: performance.now(), ms: 2600 + views.length * 1800, home, done, frames: 0,
+      // Winkel, Abstand und Höhe der Kamera über dem jeweils betrachteten Punkt.
+      orbit: new THREE.CatmullRomCurve3([new THREE.Vector3(begin, wide, away.y), ...views.map((v) => new THREE.Vector3(ahead(v.angle), reach, rise)), new THREE.Vector3(begin + turn, wide, away.y)], false, 'catmullrom', 0.4),
+      look: new THREE.CatmullRomCurve3([centre, ...views.map((v) => v.at), centre], false, 'centripetal'),
+    };
+    this.wake();
+    return () => this.endTour();
+  }
+
+  private endTour() {
+    const f = this.flight;
+    if (!f) return;
+    this.flight = null;
+    this.camera.position.copy(f.home);
+    this.controls.enabled = true;
+    this.layout();
+  }
+
+  /** Setzt die Kamera auf den Flugweg. */
+  private fly(now: number) {
+    const f = this.flight!, t = Math.min(1, Math.max(0, (now - f.start) / f.ms)), e = t * t * (3 - 2 * t);
+    const o = f.orbit.getPoint(e), at = f.look.getPoint(e);
+    this.camera.position.set(at.x + Math.sin(o.x) * o.y, at.y + o.z, at.z + Math.cos(o.x) * o.y);
+    this.camera.lookAt(at);
+    for (const s of this.slots) if (s.figure) s.figure.rotation.y = Math.atan2(this.camera.position.x - s.root.position.x, this.camera.position.z - s.root.position.z);
+    if (t === 1) { this.endTour(); f.done(); }
+  }
+
   private ringHeight = (s: Stone[]) => (s.length ? (s[0] === 'water' || s[0] === 'field' ? 0.13 : 0.03) : 0.015);
 
   private addSlot({ x, z }: { x: number; z: number }, i: number) {
@@ -283,16 +348,17 @@ export class BoardScene {
         w.step(t);
         return t < 1;
       });
-      const moving = this.controls.update();
+      const flying = !!this.flight, moving = flying || this.controls.update();
       // Tiere schauen immer zur Kamera, damit man sie aus jeder Richtung erkennt.
       const facing = this.controls.getAzimuthalAngle();
-      for (const s of this.slots) if (s.figure) s.figure.rotation.y = facing;
+      if (flying) this.fly(now);
+      else for (const s of this.slots) if (s.figure) s.figure.rotation.y = facing;
       if (this.ambient) {
         this.env.tick(now / 1000);
         for (const s of this.slots) if (s.smoke.length) this.drift(s, now / 1000);
       }
       this.env.setDistance(this.camera.position.distanceTo(this.controls.target));
-      this.renderer.shadowMap.needsUpdate = busy || moving;
+      this.renderer.shadowMap.needsUpdate = this.flight ? this.flight.frames++ % 4 === 0 : busy || moving;
       this.renderer.render(this.scene, this.camera);
       if (this.tweens.length || (moving && !this.controls.autoRotate)) this.dirty = true;
     }
@@ -333,6 +399,7 @@ export class BoardScene {
     this.fitDistance = fit;
     this.controls.minDistance = fit * 0.45;
     this.controls.maxDistance = fit * 1.25;
+    if (this.flight) { this.camera.updateProjectionMatrix(); this.wake(); return; }
     this.camera.position.sub(this.controls.target).setLength(fit * zoom).add(this.controls.target);
     this.controls.update();
     this.wake();

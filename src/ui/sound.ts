@@ -57,4 +57,5 @@ export function setSound(value: boolean) {
 }
 export const setEvening = (v: number) => { evening = v > 0.7 ? 1 : 0; };
 export const playPlace = () => note(520, 300, 0, 0.13, 0.14);
+export const playFanfare = () => [[392, 0, 0.18], [523, 0.17, 0.18], [659, 0.34, 0.18], [784, 0.51, 0.75], [523, 0.51, 0.75], [659, 0.51, 0.75]].forEach(([f, at, len]) => note(f, f * 1.003, at, len, 0.075, 'triangle'));
 export const playSettle = () => [523, 659, 784].forEach((f, i) => note(f, f * 1.005, i * 0.09, 0.32, 0.075));

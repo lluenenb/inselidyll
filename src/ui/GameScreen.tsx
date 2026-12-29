@@ -10,6 +10,7 @@ import { BoardView } from './BoardView';
 import { AnimalButton, CardPopup } from './Card';
 import { BackIcon, CheckIcon, KIND_NAME, KIND_STONE, MenuIcon, StoneArt, STONE_NAME, UndoIcon } from './icons';
 import { Modal } from './Modal';
+import { Finale } from './Finale';
 import { Result } from './Result';
 import { Rules } from './Rules';
 import { playPlace, playSettle, setEvening, setSound, soundOn } from './sound';
@@ -23,6 +24,7 @@ interface Props { start: Session; tutorial?: boolean; table?: Table; onMenu: () 
 const signed = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}`;
 const TOUCH_LIFT = 46; // Der gezogene Stein schwebt über dem Finger, damit man das Ziel sieht.
 const NONE: Action[] = [];
+const FINALE_INSETS: Insets = { top: 60, right: 0, bottom: 130 };
 
 export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Props) {
   const [local, setLocal] = useState(start.base);
@@ -54,6 +56,9 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const [open, setOpen] = useState<'menu' | 'rules' | 'score' | null>(null);
   const [sound, setSoundState] = useState(soundOn);
   const [result, setResult] = useState(false);
+  /** Ende der Partie: Rundflug über die Insel dieser Person, danach die Siegerehrung. */
+  const [finale, setFinale] = useState<{ island: number } | null>(null);
+  const wasOver = useRef(game.over);
   const [warned, setWarned] = useState(false);
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState<number | null>(null);
@@ -71,7 +76,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const coach = tutorial ? STEPS[step] : null;
   const allowed = (a: Action) => !coach || !!coach.allow?.(a, game);
   const say = (text: string) => setToast({ text, id: Date.now() });
-  const shown = watching === null ? me : game.players[watching];
+  const shown = finale ? game.players[finale.island] : watching === null ? me : game.players[watching];
   const names = table?.room.names;
   const looks = table ? looksOf(table.room) : [];
   const myTake = canTake(game, who) && !game.over;
@@ -103,12 +108,13 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   }, [base]);
   // Am Ende erst die Abendstimmung zeigen, dann die Auswertung.
   useEffect(() => {
-    if (!game.over) { setResult(false); return; }
+    if (!game.over) { setResult(false); setFinale(null); wasOver.current = false; return; }
     const { total } = score(game.players[who]), best = loadBest();
     if (total > best) saveBest(total);
     setRecord({ best: Math.max(total, best), isNew: total > best });
     setWatching(null);
-    const t = setTimeout(() => setResult(true), 2200);
+    // Wer eine schon beendete Partie öffnet, sieht gleich die Auswertung.
+    const t = setTimeout(() => (wasOver.current ? setResult(true) : setFinale({ island: who })), wasOver.current ? 600 : 2200);
     return () => clearTimeout(t);
   }, [game.over]);
 
@@ -279,8 +285,8 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const home = <button type="button" onClick={onMenu}>{table ? 'Raum verlassen' : 'Hauptmenü'}</button>;
 
   return (
-    <main className="game" ref={root}>
-      <BoardView cells={shown.cells} island={watching ?? who} time={time} insets={insets} highlights={targets} settling={!!settling} sceneRef={scene} onTap={tap} onHover={setHover} movable={movable} loose={loose} building={me.building && watching === null} grab={grab}
+    <main className={`game${finale ? ' finale-on' : ''}`} ref={root}>
+      <BoardView cells={shown.cells} island={finale?.island ?? watching ?? who} time={time} insets={finale ? FINALE_INSETS : insets} highlights={targets} settling={!!settling} sceneRef={scene} onTap={tap} onHover={setHover} movable={movable} loose={loose} building={me.building && watching === null} grab={grab}
         ghost={canPreview ? { cell: hover, stone } : null} />
 
       <div className="head" ref={topRef}>
@@ -347,7 +353,8 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         <ul className="breakdown">{(Object.keys(points.land) as Kind[]).map((k) => <li key={k}><StoneArt stone={KIND_STONE[k]} /><span>{KIND_NAME[k]}</span><b>{points.land[k]}</b></li>)}
           {me.cards.map((c) => <li key={c.id}><img className="stone" src={animalImage(c.id)} alt="" /><span>{animal(c.id).name} <small>{c.placed} von {animal(c.id).points.length}</small></span><b>{c.placed ? animal(c.id).points[c.placed - 1] : 0}</b></li>)}</ul>
         <p>Noch {freeCells(me)} Felder frei. Die Partie endet, wenn es höchstens zwei sind.</p></Modal>}
-      {game.over && result && <Result looks={looks} scores={game.players.map(score)} me={who} names={names} best={record.best} isRecord={record.isNew}
+      {game.over && finale && <Finale players={game.players} names={names} looks={looks} me={who} sceneRef={scene} onIsland={(island) => setFinale({ island })} onDone={() => { setFinale(null); setResult(true); }} />}
+      {game.over && result && <Result onFinale={() => { setResult(false); setFinale({ island: who }); }} looks={looks} scores={game.players.map(score)} me={who} names={names} best={record.best} isRecord={record.isNew}
         onAgain={!table ? onNew : who === 0 ? () => void online(table.again(), () => setResult(false)) : undefined} onLook={() => setResult(false)} onMenu={onMenu} />}
     </main>
   );

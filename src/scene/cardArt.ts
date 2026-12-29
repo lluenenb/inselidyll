@@ -99,4 +99,6 @@ const STEEP = new THREE.Vector3(0.12, 1, 1).normalize();
 export const cardImage = (id: string) => picture(`karte-${id}`, () => habitat(animal(id)), 480, 320);
 export const habitatImage = (id: string) => picture(`raum-${id}`, () => portrait(animal(id)), 210, 280, STEEP);
 export const animalImage = (id: string) => picture(`tier-${id}`, () => figure(id), 168, 168);
+/** Größeres Bild für die Siegerehrung. */
+export const heroImage = (id: string) => picture(`held-${id}`, () => figure(id), 340, 340);
 export const stoneImage = (s: Stone) => picture(`stein-${s}`, () => s === 'house' ? houseIcon() : stackModel([s], 0.5), 160, 144);
