@@ -9,3 +9,5 @@
 .turn-clock.hurry.own-turn { animation: pulse 1s infinite; } @keyframes pulse { 50% { transform: scale(1.09); } }
 .pause-cover { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 20px; background: #24505c99; backdrop-filter: blur(5px); } .pause-card { width: min(100%, 360px); display: grid; gap: 11px; padding: 22px; border-radius: 28px; background: #fffaf0; text-align: center; box-shadow: var(--shade); zoom: var(--z, 1); } .pause-card h2 { font: 600 28px var(--display); color: var(--green); }
 .seat.own .ring::after { background: #d6ecce; }
+.menu-nav .time { text-align: center; } .menu-nav .time-row > button { min-height: 44px; padding: 0 2px; }
+.follow:has(.skip-bots) { flex-wrap: wrap; } .follow:has(.skip-bots) p { flex: 1 1 0; min-width: 90px; } .follow .skip-bots { flex: 1 0 100%; min-height: 42px; padding: 4px 12px; font-size: 15px; }

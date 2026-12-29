@@ -1,10 +1,13 @@
+import '../clock.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cellAt } from '../engine/board';
 import { emptyBoard, newGame } from '../engine/game';
 import type { Stone } from '../engine/landscape';
 import { BoardView } from './BoardView';
 import { sync, SYNCED } from '../online/account';
-import { lastRoom, onlineReady, quitRoom, rememberRoom, send } from '../online/client';
+import { lastName, lastRoom, onlineReady, quitRoom, rememberRoom, send } from '../online/client';
+import { BotGame } from './BotGame';
+import { BotPicker, castBots, loadBotChoice } from './bots';
 import { cleanCode, type RoomView } from '../online/protocol';
 import { GameScreen } from './GameScreen';
 import { Lobby } from './Lobby';
@@ -47,7 +50,11 @@ export function App() {
   }, []);
   useEffect(() => void sync().catch(() => {}), []);
   const open = (session: Session, tutorial = false) => setScreen({ name: 'game', id: Date.now(), session, tutorial });
-  const fresh = () => open({ base: newGame(1, Math.floor(Math.random() * 2 ** 31), 'overlap', loadPacks()), actions: [] });
+  const fresh = () => {
+    const choice = loadBotChoice(), n = choice.count + 1;
+    open({ base: newGame(n, Math.floor(Math.random() * 2 ** 31), n > 1 ? 'turns' : 'overlap', loadPacks()), actions: [], bots: n > 1 ? castBots(choice, lastName(), ownLook()) : undefined });
+  };
+  if (screen.name === 'game' && screen.session.bots) return <BotGame key={screen.id} start={screen.session} onMenu={() => setScreen({ name: 'menu' })} />;
   if (screen.name === 'game') {
     return <GameScreen key={screen.id} start={screen.session} tutorial={screen.tutorial} onMenu={() => setScreen({ name: 'menu' })} onNew={fresh} />;
   }
@@ -96,10 +103,10 @@ function Menu({ onNew, onResume, onTutorial, onOnline, onProfile }: { onProfile:
       <div className="menu-title"><h1>Inselidyll</h1><p>Baue deine Insel und locke Tiere an.</p></div>
       <BoardView cells={cells} time={0.3} insets={insets} spin />
       <nav className={`menu-nav${asking ? " asking" : ""}`} ref={nav}>
-        {asking ? <><h2>Welche Tiere spielen mit?</h2><p>Die 32 Originale sind immer dabei.</p><PackPicker />{saved && <p>Deine laufende Partie geht beim Start verloren.</p>}<button type="button" className="primary" onClick={onNew}>Partie starten</button><button type="button" onClick={() => setAsking(false)}>Zurück</button></>
+        {asking ? <><BotPicker /><section className="time"><h2>Tiere</h2><p>Die 32 Originale sind immer dabei.</p></section><PackPicker />{saved && <p>Deine laufende Partie geht beim Start verloren.</p>}<button type="button" className="primary" onClick={onNew}>Partie starten</button><button type="button" onClick={() => setAsking(false)}>Zurück</button></>
         : <>
           {saved && <button type="button" className="primary" onClick={() => onResume(saved)}>Weiterspielen</button>}
-          <button type="button" className={saved ? '' : 'primary'} onClick={() => setAsking(true)}>{saved ? 'Neue Solo-Partie' : 'Allein spielen'}</button>
+          <button type="button" className={saved ? '' : 'primary'} onClick={() => setAsking(true)}>{saved ? 'Neue Partie' : 'Allein oder gegen Computer'}</button>
           {onlineReady && <button type="button" onClick={() => onOnline(room)}>{room ? `Zurück in Raum ${room}` : 'Zusammen spielen'}</button>}
           {onlineReady && room && <button type="button" onClick={leave}>Spiel verlassen</button>}
           {error && <p role="status">{error}</p>}

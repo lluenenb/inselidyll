@@ -175,7 +175,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     if (!game.over) { setResult(false); setFinale(null); wasOver.current = false; return; }
     const { total } = score(game.players[who]), best = loadBest();
     if (total > best) saveBest(total);
-    rememberIsland(game, who, names, looks);
+    rememberIsland(game, who, names, looks, table?.bots);
     void sync().catch(() => {});
     setRecord({ best: Math.max(total, best), isNew: total > best });
     setWatching(null);
@@ -442,7 +442,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         {following ? <section className="shelf">{grip}{paw}
           <div className="follow"><button type="button" className="round" aria-label="Zurück zu deiner Insel" onClick={() => setWatching(null)}><BackIcon /></button>
             <p><b>{names![active]}</b> {shown.building ? (shown.hand.length ? 'setzt noch' : 'ist gleich fertig') : 'wählt gerade …'}</p>
-            {shown.hand.map((s, i) => <StoneArt key={i} stone={s} />)}</div>
+            {shown.hand.map((s, i) => <StoneArt key={i} stone={s} />)}{table?.skip && <button type="button" className="skip-bots" onClick={table.skip}>Überspringen</button>}</div>
           {!folded && !shown.building && large && <Chooser displays={game.displays} market={game.market} mine={mine} active={false} busy={busy} display={null} card={null} canTakeAnimal={() => true} room={false} onDisplay={() => {}} onCard={setBig} onEnlarge={setBig} onTake={() => {}} />}
           {!folded && !shown.building && !large && <><div className="displays idle">{game.displays.map((d, i) => <div key={i} className="display">{d.map((s, j) => <StoneArt key={j} stone={s} />)}</div>)}</div>
             <div className="market">{game.market.map((id) => <AnimalButton key={id} card={animal(id)} selected={reading === id} onClick={() => setReading(reading === id ? null : id)} />)}</div></>}
@@ -485,7 +485,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         <button type="button" onClick={() => setOpen('rules')}>Regeln</button>
         <button type="button" onClick={() => setOpen('settings')}>Einstellungen</button>
         {home}
-        {table && <button type="button" onClick={() => setOpen('leave')}>Spiel verlassen</button>}</div></Modal>}
+        {table && !table.bots && <button type="button" onClick={() => setOpen('leave')}>Spiel verlassen</button>}</div></Modal>}
       {open === 'leave' && table && <LeaveSheet room={table.room} onQuit={table.quit} onClose={() => setOpen(null)} />}
       {open === 'settings' && <Settings onClose={() => setOpen(null)} />}
       {open === 'photo' && <PhotoSheet players={game.players} names={names} looks={looks} who={who} start={watching ?? who} date={new Date()} onClose={() => setOpen(null)} />}

@@ -4,6 +4,10 @@ import type { RoomView } from '../online/protocol';
 /** Verbindung eines Online-Raums zum Spielbildschirm. */
 export interface Table {
   room: RoomView;
+  /** Partie gegen den Computer, ohne Server. */
+  bots?: boolean;
+  /** Springt über die Züge des Computers. */
+  skip?: () => void;
   take(display: number, card: string | null): Promise<void>;
   finish(actions: Action[]): Promise<void>;
   /** Zeigt den anderen den Zwischenstand beim Bauen. */
