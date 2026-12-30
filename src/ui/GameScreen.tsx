@@ -102,18 +102,26 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const myTake = canTake(game, who) && !game.over;
 
   useEffect(() => { if (!tutorial && !table) saveSession(local.over ? null : { base: local, actions }); }, [local, actions, tutorial, table]);
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2800); return () => clearTimeout(t); }, [toast]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), Math.max(2800, toast.text.length * 48)); return () => clearTimeout(t); }, [toast]);
   useEffect(() => { if (!bubble) return; const t = setTimeout(() => setBubble(null), 1300); return () => clearTimeout(t); }, [bubble]);
   useEffect(() => { if (!table) return; const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, [table]);
   // Auslagen können sich durch andere ändern.
   const offer = JSON.stringify(base.displays), cardsOut = base.market.join();
   useEffect(() => setDisplay(null), [offer]);
   useEffect(() => setMarket((m) => (m && cardsOut.split(',').includes(m) ? m : null)), [cardsOut]);
+  // Wechselt die ganze Tierauslage, weil eine Runde lang niemand ein Tier wollte, wird das angesagt.
+  const lastBase = useRef(base), swapped = useRef(false), unseenSwap = useRef(false);
+  useLayoutEffect(() => {
+    const old = lastBase.current;
+    lastBase.current = base;
+    swapped.current = old !== base && !old.over && base.round >= old.round && old.market.length > 0 && base.market.length > 0 && !base.market.some((id) => old.market.includes(id));
+    if (swapped.current) unseenSwap.current = true;
+  }, [base]);
   // Sind bei jemandem nur noch drei Steine Platz bis zum Ende, kann es die letzte Runde sein.
   const near = !tutorial && !base.ending && !game.over && Math.min(...base.players.map(freeCells)) <= END_AT_FREE_CELLS + 3;
   useEffect(() => {
     if (!myTake) return;
-    if (table) { setWatching(null); say(near ? 'Du bist dran! Das könnte die letzte Runde sein.' : 'Du bist dran!'); playTurn(); }
+    if (table) { setWatching(null); say(`Du bist dran!${near ? ' Das könnte die letzte Runde sein.' : ''}${unseenSwap.current ? ' Es liegen neue Tiere aus.' : ''}`); unseenSwap.current = false; playTurn(); }
     else if (near) say('Das könnte dein letzter Zug sein.');
   }, [myTake, table !== undefined]);
   // Sobald das Ende feststeht, sagt das Spiel es allen an. Danach bleibt ein kleiner Hinweis stehen.
@@ -164,11 +172,14 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   useEffect(() => {
     const old = seen.current;
     seen.current = base;
-    if (!live || !names || old === base) return;
+    if (!names || old === base) return;
+    const news = swapped.current ? 'Eine Runde lang wollte niemand ein Tier: Es liegen neue Tiere aus.' : '';
     const i = base.players.findIndex((p, k) => k !== who && p.building && !old.players[k]?.building);
-    if (i < 0) return;
+    if (i < 0) { if (news && !myTake) { say(news); unseenSwap.current = false; } return; }
     const animalId = base.players[i].cards.find((c) => !old.players[i].cards.some((o) => o.id === c.id))?.id;
-    say(`${names[i]} nimmt ${base.players[i].hand.map((s) => STONE_NAME[s]).join(', ')}${animalId ? ` und das Tier ${animal(animalId).name}` : ''}.`);
+    // Nebeneinander baut man gerade selbst, da zählt nur, welches Tier weg ist.
+    if (!live) { if (animalId) say(`${names[i]} nimmt das Tier ${animal(animalId).name}.`); return; }
+    say(`${names[i]} nimmt ${base.players[i].hand.map((s) => STONE_NAME[s]).join(', ')}${animalId ? ` und das Tier ${animal(animalId).name}` : ''}.${news && ` ${news}`}`);
   }, [base]);
   // Am Ende erst die Abendstimmung zeigen, dann die Auswertung.
   useEffect(() => {
