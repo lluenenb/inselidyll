@@ -68,6 +68,13 @@ describe('Zug zurücknehmen auf Abstimmung', () => {
     await u.call(0, { type: 'pause', on: false }, 99000); await u.finish(0, 100000);
     expect(ms()).toEqual([26000, 10000]); expect(t2().played!.from).toEqual([null, 100000]);
   });
+  it('Pause geht auch ohne Zeitlimit und hält die Spielzeit an', async () => {
+    const t = await start(3, null, true); await t.take(0, true, 2000);
+    await t.call(1, { type: 'pause', on: true }, 5000); expect(t.game().halt).toEqual({ at: 5000, by: 1 });
+    await expect(t.finish(0, 6000)).rejects.toThrow('pausiert'); await expect(t.call(0, { type: 'undo', to: 'take' }, 6000)).rejects.toThrow('pausiert');
+    await t.call(2, { type: 'pause', on: false }, 90000); expect(t.game().halt).toBeUndefined();
+    await t.finish(0, 91000); expect(t.game().played!.ms).toEqual([5000, 0, 0]);
+  });
   it('viele zufällige Rücknahmen: Steine und Tiere bleiben vollständig', async () => {
     const t = await start(2), sum = (g: any) => [g.bag.length + g.displays.flat().length + g.players.flatMap((p: any) => [...p.hand, ...p.cells.flatMap((c: any) => c.stack)]).length, new Set([...g.deck, ...g.market, ...g.players.flatMap((p: any) => p.cards.map((c: any) => c.id))]).size, g.deck.length + g.market.length + g.players.flatMap((p: any) => p.cards).length];
     const all = sum(t.game());

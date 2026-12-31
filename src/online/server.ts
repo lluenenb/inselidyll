@@ -3,7 +3,7 @@ import { askVote, dropVote, remember, tally, VOTE_MS } from './undo';
 import { adoptLate, apply, canTake, newGame, type Action, type Game } from '../engine/game';
 import { botFinish, botTurn, randomTurn } from '../engine/bot';
 import { ABANDONED_MS, newClock, OTHERS_WAIT_MS, pauseClock, refillClock, resumeClock, runClock, validSeconds } from './clock';
-import { cleanCode, hostOf, CODE_LENGTH, CODE_LETTERS, freeLook, looksOf, LOOKS, MAX_PLAYERS, NUDGE_MS, type OnlineGame, type Request, type RoomView, type Status } from './protocol';
+import { pausedBy, cleanCode, hostOf, CODE_LENGTH, CODE_LETTERS, freeLook, looksOf, LOOKS, MAX_PLAYERS, NUDGE_MS, type OnlineGame, type Request, type RoomView, type Status } from './protocol';
 
 export interface Room { code: string; version: number; status: Status; names: string[]; looks: string[]; members: string[]; game: OnlineGame | null; changed: number }
 export interface Store {
@@ -33,7 +33,7 @@ const play = (g: Game, who: number, actions: Action[]): OnlineGame => actions.re
 /** Zieht für alle, die gegangen sind, bis jemand anderes an der Reihe ist. */
 function playForLeft(r: Room, now: number): Room {
   const left = r.game?.left ?? [];
-  if (r.status !== 'playing' || !left.length || r.game!.clock?.paused || r.game!.vote) return r;
+  if (r.status !== 'playing' || !left.length || pausedBy(r.game) || r.game!.vote) return r;
   let g = r.game!;
   for (let i = 0; i < 12 && !g.over; i++) {
     const building = left.find((p) => g.players[p].building), who = building ?? (left.includes(g.taker) && canTake(g, g.taker) ? g.taker : -1);
@@ -105,10 +105,11 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
   if (g.vote && req.type === 'timeout') return r;
   if (g.vote && req.type !== 'draft') fail('Erst wird abgestimmt, ob ein Zug zurückgenommen wird.');
   if (req.type === 'pause') {
-    if (!g.clock || !!g.clock.paused === !!req.on) return r;
+    if (!!pausedBy(g) === !!req.on) return r;
+    if (!g.clock) { const { halt: _, ...rest } = g; return { ...r, game: req.on ? { ...g, halt: { at: now, by: me } } : rest }; }
     return { ...r, game: { ...g, clock: req.on ? pauseClock(g.clock, me, now) : resumeClock(g.clock, now) } };
   }
-  if (g.clock?.paused && !g.vote) return req.type === 'timeout' ? r : fail('Die Partie ist gerade pausiert.');
+  if (pausedBy(g) && !g.vote) return req.type === 'timeout' ? r : fail('Die Partie ist gerade pausiert.');
   if (req.type === 'undo') return { ...r, game: askVote(g, me, req.to, now) ?? fail('Das lässt sich nicht mehr zurücknehmen.') };
   // Der eigene Zug läuft danach einfach weiter, auch die Uhr.
   if (req.type === 'adopt') return { ...r, game: adoptLate(g, me, String(req.card), readBuild(req.actions)) ?? fail('Dieses Tier geht gerade nicht.') };

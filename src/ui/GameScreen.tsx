@@ -4,7 +4,7 @@ import { animal, habitats } from '../engine/animals';
 import { adoptLate, apply, canAdopt, canTake, END_AT_FREE_CELLS, freeCells, isComplete, MAX_OPEN_CARDS, openCards, score, type Action } from '../engine/game';
 import { lastStepOn, withoutStep } from '../engine/revise';
 import { sync } from '../online/account';
-import { hostOf, looksOf, NUDGE_MS, type OnlineGame } from '../online/protocol';
+import { hostOf, looksOf, NUDGE_MS, pausedBy, type OnlineGame } from '../online/protocol';
 import type { BoardScene, Insets } from '../scene/BoardScene';
 import { animalImage } from '../scene/cardArt';
 import { BoardView } from './BoardView';
@@ -18,7 +18,7 @@ import { TableAnimals } from './TableAnimals';
 import { PlayedTime } from './PlayedTime';
 import { UndoSheet, VoteCard } from './VoteCard';
 import { VOTE_MS } from '../online/undo';
-import { ClockButton, PauseCard, Ring } from './TurnClock';
+import { ClockButton, PauseButton, PauseCard, Ring } from './TurnClock';
 import { AnimalChooser, Chooser } from './Chooser';
 import { useSize } from './size';
 import { Settings } from './Settings';
@@ -154,7 +154,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   }, [left.join()]);
   const live = table?.room.game?.mode === 'turns';
   const clock = table?.room.game?.clock, played = table?.room.game?.played;
-  const paused = !!clock?.paused && !base.over;
+  const pause = pausedBy(table?.room.game), paused = !!pause && !base.over;
   /** Zeit um: Der eigene Stand geht mit, den Rest lost der Server aus. */
   const expire = (mine: boolean) => {
     if (!table || busy) return;
@@ -472,6 +472,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
           <button type="button" className="round" aria-label="Menü" onClick={() => setOpen('menu')}><MenuIcon /></button>
         </div>
         {clock && !game.over && <ClockButton clock={clock} who={who} active={active} names={names!} onExpire={expire} onPause={() => void online(table!.pause(true), () => {})} />}
+        {table && !table.bots && !clock && !game.over && <PauseButton busy={busy} onPause={() => void online(table.pause(true), () => {})} />}
         {!coach && <button type="button" className="round info" aria-label="So gibt es Punkte" onClick={() => setOpen('points')}><InfoIcon /></button>}
         {ending && <p className="last-round">{ending.replace('!', '')}</p>}
         {coach && <div className="coach" role="status"><p>{coach.text}</p>
@@ -538,7 +539,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       {drag && stone && !canPreview && <div className="dragged" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}><StoneArt stone={stone} /></div>}
       {vote && <VoteCard game={table!.room.game!} names={names!} who={who} busy={busy} onVote={(yes) => void online(table!.vote!(yes), () => {})} />}
       {open === 'undo' && table?.undo && <UndoSheet game={table.room.game!} names={names!} who={who} busy={busy} onAsk={(to) => void online(table.undo!(to), () => setOpen(null))} onClose={() => setOpen(null)} />}
-      {paused && !vote && open === null && <PauseCard clock={clock!} who={who} names={names!} busy={busy} onResume={() => void online(table!.pause(false), () => {})} onMenu={() => setOpen('menu')} />}
+      {paused && !vote && open === null && <PauseCard by={pause!.by} who={who} names={names!} busy={busy} onResume={() => void online(table!.pause(false), () => {})} onMenu={() => setOpen('menu')} />}
       {open === 'menu' && <Modal title="Pause" onClose={() => setOpen(null)}><div className="actions">
         <button type="button" className="primary" onClick={() => setOpen(null)}>Weiterspielen</button>
         {hasWebGL && !tutorial && <button type="button" onClick={() => setOpen('photo')}>Bild der Insel</button>}

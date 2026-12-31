@@ -56,9 +56,12 @@ export function ClockButton({ clock, who, active, names, onExpire, onPause }: Pr
     aria-label={`${shown === who ? 'Du hast' : `${names[shown]} hat`} noch ${Math.max(0, Math.ceil(s))} Sekunden. Antippen für Pause.`}><span><b>{clockText(s)}</b><svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 1v8M8 1v8" stroke="currentColor" strokeWidth="3" /></svg></span></button>;
 }
 
+/** Ohne Zeitlimit sitzt an der Stelle der Uhr ein Pausenknopf. */
+export const PauseButton = ({ busy, onPause }: { busy: boolean; onPause: () => void }) => <button type="button" className="round pause-button" aria-label="Partie für alle anhalten" disabled={busy} onClick={onPause}>
+  <svg viewBox="0 0 10 10" width="17" height="17" aria-hidden="true"><path d="M2.6 1.2v7.6M7.4 1.2v7.6" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" /></svg></button>;
+
 /** Karte während der Pause; jede Person im Raum kann weiterspielen lassen. */
-export function PauseCard({ clock, who, names, busy, onResume, onMenu }: { clock: Clock; who: number; names: string[]; busy: boolean; onResume: () => void; onMenu: () => void }) {
-  const by = clock.paused!.by;
+export function PauseCard({ by, who, names, busy, onResume, onMenu }: { by: number; who: number; names: string[]; busy: boolean; onResume: () => void; onMenu: () => void }) {
   return <div className="pause-cover" role="dialog" aria-label="Pause"><div className="pause-card">
     <h2>Pause</h2>
     <p>{by < 0 ? 'Es war gerade niemand da, darum hat das Spiel angehalten.' : by === who ? 'Du hast die Partie angehalten.' : `${names[by]} hat die Partie angehalten.`} Die Zeit steht für alle still.</p>

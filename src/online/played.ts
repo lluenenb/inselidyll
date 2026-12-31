@@ -1,5 +1,5 @@
 import { isActive } from './clock';
-import type { OnlineGame } from './protocol';
+import { pausedBy, type OnlineGame } from './protocol';
 
 /** Verbrauchte Spielzeit je Person. `from` ist der Zeitpunkt, seit dem ihre Zeit gerade läuft. */
 export interface Played { ms: number[]; from: (number | null)[] }
@@ -10,7 +10,7 @@ export const newPlayed = (n: number): Played => ({ ms: Array(n).fill(0), from: A
 export function countPlayed(g: OnlineGame, now: number): OnlineGame {
   const p = g.played;
   if (!p) return g;
-  const run = g.players.map((_, i) => !g.vote && !g.clock?.paused && !g.left?.includes(i) && isActive(g, i));
+  const run = g.players.map((_, i) => !g.vote && !pausedBy(g) && !g.left?.includes(i) && isActive(g, i));
   return { ...g, played: { ms: p.ms.map((t, i) => (p.from[i] !== null && !run[i] ? t + Math.max(0, now - p.from[i]!) : t)), from: run.map((r, i) => (r ? p.from[i] ?? now : null)) } };
 }
 export const playedMs = (p: Played, who: number, now: number) => p.ms[who] + (p.from[who] === null ? 0 : Math.max(0, now - p.from[who]!));
