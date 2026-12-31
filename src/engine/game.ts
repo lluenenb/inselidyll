@@ -3,7 +3,10 @@ import { ANIMALS, PACKS, animal, habitats } from './animals';
 import { canPlace, scoreLandscape, stoneCounts, type Cell, type LandscapeScore, type Stone } from './landscape';
 
 export interface HeldCard { id: string; placed: number }
-export interface Player { cells: Cell[]; cards: HeldCard[]; hand: Stone[]; building: boolean }
+export interface Player { cells: Cell[]; cards: HeldCard[]; hand: Stone[]; building: boolean
+  /** Nur beim Bauen: Wurde in diesem Zug schon ein Tier genommen? Fehlt in Zügen, die vor dieser Regel begannen. */
+  took?: boolean;
+}
 
 /** `turns`: streng nacheinander, alle schauen zu. `overlap`: die nächste Person nimmt schon, während andere bauen. */
 export type Mode = 'turns' | 'overlap';
@@ -33,6 +36,8 @@ export interface Game {
 
 export type Action =
   | { type: 'take'; display: number; card: string | null }
+  /** Nachträglich ein Tier nehmen, solange man noch baut. */
+  | { type: 'adopt'; card: string }
   | { type: 'place'; hand: number; cell: number }
   | { type: 'settle'; card: string; cell: number }
   | { type: 'finish' };
@@ -109,23 +114,19 @@ export function apply(g: Game, who: number, a: Action): Game | null {
   const p = next.players[who];
   if (!p || g.over) return null;
 
+  const adopt = (id: string) => {
+    if (!g.market.includes(id) || !canAdopt(p, id)) return false;
+    p.cards.push({ id, placed: 0 });
+    const drawn = draw(next.deck, next.market);
+    next.market.splice(next.market.indexOf(id), 1, ...(drawn ? [drawn] : []));
+    next.skipped = 0;
+    return p.took = true;
+  };
+
   if (a.type === 'take') {
     if (!canTake(g, who) || !g.displays[a.display]?.length) return null;
-    if (a.card !== null) {
-      if (!g.market.includes(a.card) || !canAdopt(p, a.card)) return null;
-      p.cards.push({ id: a.card, placed: 0 });
-      const drawn = draw(next.deck, next.market);
-      next.market.splice(next.market.indexOf(a.card), 1, ...(drawn ? [drawn] : []));
-    }
-    next.skipped = a.card === null ? (g.skipped ?? 0) + 1 : 0;
-    if (g.mode === 'turns' && next.skipped >= g.players.length) {
-      // Eine ganze Runde wollte niemand ein Tier: Die Auslage wandert unter den Stapel und wird neu gezogen.
-      const old = next.market;
-      next.deck.unshift(...old);
-      next.market = [];
-      for (let i = 0; i < MARKET_SIZE; i++) { const id = draw(next.deck, next.market, old); if (id) next.market.push(id); }
-      next.skipped = 0;
-    }
+    p.took = false;
+    if (a.card !== null && !adopt(a.card)) return null;
     p.hand = next.displays[a.display];
     next.displays[a.display] = next.bag.splice(-3);
     if (next.bag.length === 0) next.ending = true;
@@ -135,6 +136,8 @@ export function apply(g: Game, who: number, a: Action): Game | null {
   }
 
   if (!p.building) return null;
+
+  if (a.type === 'adopt') return p.took === false && adopt(a.card) ? next : null;
 
   if (a.type === 'place') {
     const stone = p.hand[a.hand];
@@ -155,6 +158,16 @@ export function apply(g: Game, who: number, a: Action): Game | null {
 
   if (p.hand.length) return null;
   p.building = false;
+  if (p.took === false) next.skipped = (g.skipped ?? 0) + 1;
+  delete p.took;
+  if (g.mode === 'turns' && next.skipped >= g.players.length) {
+    // Eine ganze Runde wollte niemand ein Tier: Die Auslage wandert unter den Stapel und wird neu gezogen.
+    const old = next.market;
+    next.deck.unshift(...old);
+    next.market = [];
+    for (let i = 0; i < MARKET_SIZE; i++) { const id = draw(next.deck, next.market, old); if (id) next.market.push(id); }
+    next.skipped = 0;
+  }
   if (freeCells(p) <= END_AT_FREE_CELLS) next.ending = true;
   if (next.taker === 0) {
     if (next.ending) next.over = next.players.every((x) => !x.building);
@@ -169,4 +182,13 @@ export function score(p: Player): Score {
   const land = scoreLandscape(p.cells);
   const animals = p.cards.reduce((sum, c) => sum + (c.placed ? animal(c.id).points[c.placed - 1] : 0), 0);
   return { land, animals, total: Object.values(land).reduce((a, b) => a + b, 0) + animals };
+}
+
+/** Nachträglich ein Tier nehmen. Wird erst durch die Bauschritte dieses Zugs ein Platz frei, gelten sie danach als fest. */
+export function adoptLate(g: Game, who: number, card: string, actions: Action[]): Game | null {
+  const direct = apply(g, who, { type: 'adopt', card });
+  if (direct) return direct;
+  const built = actions.reduce<Game | null>((s, a) => s && apply(s, who, a), g);
+  if (built) delete built.draft;
+  return built && apply(built, who, { type: 'adopt', card });
 }

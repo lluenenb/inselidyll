@@ -1,10 +1,10 @@
 import { serverNow } from '../online/client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { animal, habitats } from '../engine/animals';
-import { apply, canAdopt, canTake, END_AT_FREE_CELLS, freeCells, isComplete, MAX_OPEN_CARDS, openCards, score, type Action } from '../engine/game';
+import { adoptLate, apply, canAdopt, canTake, END_AT_FREE_CELLS, freeCells, isComplete, MAX_OPEN_CARDS, openCards, score, type Action } from '../engine/game';
 import { lastStepOn, withoutStep } from '../engine/revise';
 import { sync } from '../online/account';
-import { hostOf, looksOf, NUDGE_MS } from '../online/protocol';
+import { hostOf, looksOf, NUDGE_MS, type OnlineGame } from '../online/protocol';
 import type { BoardScene, Insets } from '../scene/BoardScene';
 import { animalImage } from '../scene/cardArt';
 import { BoardView } from './BoardView';
@@ -15,8 +15,10 @@ import { LeaveSheet } from './LeaveSheet';
 import { PhotoSheet } from './PhotoSheet';
 import { ScoreSheet } from './ScoreSheet';
 import { TableAnimals } from './TableAnimals';
+import { UndoSheet, VoteCard } from './VoteCard';
+import { VOTE_MS } from '../online/undo';
 import { ClockButton, PauseCard, Ring } from './TurnClock';
-import { Chooser } from './Chooser';
+import { AnimalChooser, Chooser } from './Chooser';
 import { useSize } from './size';
 import { Settings } from './Settings';
 import { CameraIcon, FoldIcon, PawIcon, InfoIcon, BackIcon, CheckIcon, MenuIcon, StoneArt, STONE_NAME, UndoIcon } from './icons';
@@ -66,7 +68,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [bubble, setBubble] = useState<{ text: string; x: number; y: number; id: number } | null>(null);
   const [step, setStep] = useState(0);
-  const [open, setOpen] = useState<'menu' | 'rules' | 'points' | 'score' | 'leave' | 'settings' | 'animals' | 'photo' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'rules' | 'points' | 'score' | 'leave' | 'settings' | 'animals' | 'photo' | 'undo' | null>(null);
   const [big, setBig] = useState<string | null>(null);
   // Weggeklappte Ablage: Die Insel ist frei, unten bleibt nur eine schmale Leiste.
   const [folded, setFolded] = useState(false);
@@ -100,6 +102,12 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const names = table?.room.names;
   const looks = table ? looksOf(table.room) : [];
   const myTake = canTake(game, who) && !game.over;
+  // Wer nur Steine genommen hat, kann beim Bauen noch ein Tier nehmen.
+  const [adopting, setAdopting] = useState(false);
+  const canAdd = me.building && me.took === false && !coach && !game.over && openCards(me) < MAX_OPEN_CARDS && game.market.some((id) => canAdopt(me, id));
+  useEffect(() => { if (!canAdd || watching !== null) setAdopting(false); }, [canAdd, watching]);
+  const choosing = myTake || adopting;
+  useEffect(() => { if (!adopting && me.building) setMarket(null); }, [adopting]);
 
   useEffect(() => { if (!tutorial && !table) saveSession(local.over ? null : { base: local, actions }); }, [local, actions, tutorial, table]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), Math.max(2800, toast.text.length * 48)); return () => clearTimeout(t); }, [toast]);
@@ -114,7 +122,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   useLayoutEffect(() => {
     const old = lastBase.current;
     lastBase.current = base;
-    swapped.current = old !== base && !old.over && base.round >= old.round && old.market.length > 0 && base.market.length > 0 && !base.market.some((id) => old.market.includes(id));
+    swapped.current = old !== base && (old as OnlineGame).voted?.at === (base as OnlineGame).voted?.at && !old.over && base.round >= old.round && old.market.length > 0 && base.market.length > 0 && !base.market.some((id) => old.market.includes(id));
     if (swapped.current) unseenSwap.current = true;
   }, [base]);
   // Sind bei jemandem nur noch drei Steine Platz bis zum Ende, kann es die letzte Runde sein.
@@ -175,12 +183,32 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     if (!names || old === base) return;
     const news = swapped.current ? 'Eine Runde lang wollte niemand ein Tier: Es liegen neue Tiere aus.' : '';
     const i = base.players.findIndex((p, k) => k !== who && p.building && !old.players[k]?.building);
+    // Nachträglich ein Tier genommen, während weitergebaut wird.
+    const late = base.players.findIndex((p, k) => k !== who && p.building && p.took && old.players[k]?.building && !old.players[k].took), extra = late < 0 ? undefined : base.players[late].cards.find((c) => !old.players[late].cards.some((o) => o.id === c.id));
+    if (extra) { say(`${names[late]} nimmt noch das Tier ${animal(extra.id).name}.`); return; }
     if (i < 0) { if (news && !myTake) { say(news); unseenSwap.current = false; } return; }
     const animalId = base.players[i].cards.find((c) => !old.players[i].cards.some((o) => o.id === c.id))?.id;
     // Nebeneinander baut man gerade selbst, da zählt nur, welches Tier weg ist.
     if (!live) { if (animalId) say(`${names[i]} nimmt das Tier ${animal(animalId).name}.`); return; }
     say(`${names[i]} nimmt ${base.players[i].hand.map((s) => STONE_NAME[s]).join(', ')}${animalId ? ` und das Tier ${animal(animalId).name}` : ''}.${news && ` ${news}`}`);
   }, [base]);
+  // Zug zurücknehmen: Alle stimmen ab, danach sagt das Spiel das Ergebnis an.
+  const vote = table?.room.game?.vote, voted = table?.room.game?.voted, votedBefore = useRef(voted?.at);
+  const canUndo = !!table?.undo && !game.over && !!table.room.game?.steps?.some((s) => s.who === who);
+  useEffect(() => {
+    if (!voted || votedBefore.current === voted.at) return;
+    votedBefore.current = voted.at;
+    say(voted.who === who ? (voted.ok ? 'Erlaubt! Du kannst es noch einmal machen.' : 'Leider nicht erlaubt. Das Spiel geht weiter.')
+      : voted.ok ? `Der Zug von ${names![voted.who]} wird zurückgenommen.` : `Der Zug von ${names![voted.who]} bleibt, wie er ist.`);
+  }, [voted?.at]);
+  useEffect(() => {
+    if (!vote) return;
+    setOpen(null); setBig(null);
+    if (vote.who !== who) playTurn();
+    // Stimmt lange niemand ab, geht es ohne Änderung weiter.
+    const t = setTimeout(() => void table!.vote!(false).catch(() => {}), VOTE_MS + 1500);
+    return () => clearTimeout(t);
+  }, [vote?.at]);
   // Am Ende erst die Abendstimmung zeigen, dann die Auswertung.
   useEffect(() => {
     if (!game.over) { setResult(false); setFinale(null); wasOver.current = false; return; }
@@ -252,17 +280,27 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     return true;
   }
 
+  const adoptNow = (id: string) => {
+    if (busy) return;
+    playCard();
+    // Wurde der Platz erst in diesem Zug frei, sind die gesetzten Steine danach fest.
+    const next = adoptLate(base, who, id, actions), fixed = !apply(base, who, { type: 'adopt', card: id });
+    if (!next) return;
+    const done = () => { if (fixed) { setActions(NONE); setHand(0); } setAdopting(false); setMarket(null); say(`${animal(id).name} gehört jetzt dir.`); };
+    if (table) void online(table.adopt(id, actions), done); else { setLocal(next); done(); }
+  };
+
   const undo = () => { playLift(); setActions(actions.slice(0, -1)); setSettling(null); setReading(null); setHand(0); setHover(null); setToast(null); setWarned(false); };
 
   const stone = me.hand[handIndex];
   const spots = useMemo(() => Object.fromEntries(me.cards.filter((c) => me.building && !isComplete(c)).map((c) => [c.id, habitats(me.cells, animal(c.id))])), [me]);
-  const targets = watching !== null || busy ? [] : settling ? spots[settling] ?? []
+  const targets = watching !== null || busy || adopting ? [] : settling ? spots[settling] ?? []
     : me.building && stone ? me.cells.map((_, i) => i).filter((i) => {
       const a: Action = { type: 'place', hand: handIndex, cell: i };
       return apply(game, who, a) && allowed(a);
     }) : [];
   // Alles, was in diesem Zug gesetzt wurde, lässt sich wieder aufnehmen.
-  const revisable = me.building && !coach && !busy && watching === null && !settling;
+  const revisable = me.building && !coach && !busy && watching === null && !settling && !adopting;
   const lifts = useMemo(() => {
     const out = new Map<number, NonNullable<ReturnType<typeof withoutStep>>>();
     if (valid) for (const a of actions) {
@@ -326,9 +364,10 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     // Beim Wählen und Zuschauen macht ein Tipp auf die Insel sie frei; beim Bauen gilt das nur neben den Feldern.
     if (watching !== null || (!me.building && !settling)) return fold(!folded);
     if (cell < 0) {
-      if (settling || reading) { setSettling(null); setReading(null); } else fold(!folded);
+      if (adopting) setAdopting(false); else if (settling || reading) { setSettling(null); setReading(null); } else fold(!folded);
       return;
     }
+    if (adopting) { setAdopting(false); return; }
     if (settling) { if (!act({ type: 'settle', card: settling, cell })) setSettling(null); return; }
     if (!me.building || busy) return;
     if (!targets.includes(cell) && lift(cell)) return;
@@ -395,7 +434,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
 
   const full = openCards(me) >= MAX_OPEN_CARDS;
   const mine = me.cards.filter((c) => !isComplete(c));
-  const card = settling ?? reading ?? (myTake ? market : null);
+  const card = settling ?? reading ?? (choosing ? market : null);
   const held = card ? me.cards.find((c) => c.id === card) : undefined;
   const pressMine = (id: string) => {
     if (spots[id]?.length) { setReading(null); setSettling(settling === id ? null : id); }
@@ -404,12 +443,12 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   };
   const pressMarket = (id: string) => {
     if (large) {
-      if (!myTake) setBig(id);
+      if (!choosing) setBig(id);
       else if (!canAdopt(me, id)) say(full ? 'Du hast schon vier offene Tiere.' : 'Dieses Tier hast du schon.');
       else { if (market !== id) playCard(); setMarket(market === id ? null : id); }
       return;
     }
-    if (!myTake || !canAdopt(me, id)) { setReading(reading === id ? null : id); return; }
+    if (!choosing || !canAdopt(me, id)) { setReading(reading === id ? null : id); return; }
     setReading(null); if (market !== id) playCard(); setMarket(market === id ? null : id);
   };
   // Auf wen wird gewartet? Am Rundenanfang müssen manchmal erst andere fertig bauen.
@@ -448,12 +487,14 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
           note={reading && !held && full ? 'Du hast schon vier offene Tiere.' : reading && held && game.market.includes(reading) && myTake && !isComplete(held) ? 'Dieses Tier hast du schon.' : null} />}
         </div><div className="base" ref={bottomRef} {...swipes}>
         {folded && me.building && watching === null && mine.length > 0 && <button type="button" className="peek" onClick={() => fold(false)}><FoldIcon />Deine Tiere</button>}
-        {mine.length > 0 && watching === null && !game.over && !folded && (!large || me.building) && <div className="mine" aria-label="Deine Tiere">{mine.map((c) => <AnimalButton key={c.id} card={animal(c.id)} placed={c.placed} ready={!!spots[c.id]?.length} selected={card === c.id} onClick={() => pressMine(c.id)} />)}</div>}
+        {(mine.length > 0 || canAdd) && !adopting && watching === null && !game.over && !folded && (!large || me.building) && <div className="mine" aria-label="Deine Tiere">{mine.map((c) => <AnimalButton key={c.id} card={animal(c.id)} placed={c.placed} ready={!!spots[c.id]?.length} selected={card === c.id} onClick={() => pressMine(c.id)} />)}
+          {canAdd && <button type="button" className="add-animal" disabled={busy} onClick={() => { setSettling(null); setReading(null); setAdopting(true); }}><b aria-hidden="true">+</b>Tier nehmen</button>}</div>}
 
         {following ? <section className="shelf">{grip}{paw}
           <div className="follow"><button type="button" className="round" aria-label="Zurück zu deiner Insel" onClick={() => setWatching(null)}><BackIcon /></button>
             <p><b>{names![active]}</b> {shown.building ? (shown.hand.length ? 'setzt noch' : 'ist gleich fertig') : 'wählt gerade …'}</p>
-            {shown.hand.map((s, i) => <StoneArt key={i} stone={s} />)}{table?.skip && <button type="button" className="skip-bots" onClick={table.skip}>Überspringen</button>}</div>
+            {shown.hand.map((s, i) => <StoneArt key={i} stone={s} />)}{table?.skip && <button type="button" className="skip-bots" onClick={table.skip}>Überspringen</button>}
+            {canUndo && <button type="button" className="skip-bots" onClick={() => setOpen('undo')}>Meinen Zug zurücknehmen</button>}</div>
           {!folded && !shown.building && large && <Chooser displays={game.displays} market={game.market} mine={mine} active={false} busy={busy} display={null} card={null} canTakeAnimal={() => true} room={false} onDisplay={() => {}} onCard={setBig} onEnlarge={setBig} onTake={() => {}} />}
           {!folded && !shown.building && !large && <><div className="displays idle">{game.displays.map((d, i) => <div key={i} className="display">{d.map((s, j) => <StoneArt key={j} stone={s} />)}</div>)}</div>
             <div className="market">{game.market.map((id) => <AnimalButton key={id} card={animal(id)} selected={reading === id} onClick={() => setReading(reading === id ? null : id)} />)}</div></>}
@@ -463,8 +504,13 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         : watching !== null && names ? <section className="shelf line">{paw}<button type="button" className="round" aria-label="Zurück zu deiner Insel" onClick={() => setWatching(null)}><BackIcon /></button>
           <p>Insel von <b>{names[watching]}</b>, {score(shown).total} Punkte</p></section>
         : game.over ? <section className="shelf line"><button type="button" className="primary wide" onClick={() => setResult(true)}>Auswertung zeigen</button>{hasWebGL && <button type="button" className="round" aria-label="Bild der Insel speichern" onClick={() => setOpen('photo')}><CameraIcon /></button>}</section>
+        : me.building && adopting ? <section className="shelf adopt">
+          <div className="follow"><button type="button" className="round" aria-label="Zurück zum Bauen" onClick={() => setAdopting(false)}><BackIcon /></button><p><b>Noch ein Tier nehmen</b></p></div>
+          {large ? <AnimalChooser ids={game.market} card={market} canTakeAnimal={(id) => canAdopt(me, id)} onCard={pressMarket} />
+            : <div className="market" aria-label="Tierkarten zur Auswahl">{game.market.map((id) => <AnimalButton key={id} card={animal(id)} selected={market === id || reading === id} dim={!canAdopt(me, id)} onClick={() => pressMarket(id)} />)}</div>}
+          <button type="button" className="primary wide" disabled={!market || busy} onClick={() => adoptNow(market!)}>{market ? `${animal(market).name} nehmen` : 'Wähle ein Tier'}</button></section>
         : me.building ? <section className="shelf line">
-          <button type="button" className="round undo" aria-label="Rückgängig" onClick={undo} disabled={!actions.length || busy || !!coach}><UndoIcon /></button>
+          <button type="button" className="round undo" aria-label="Rückgängig" onClick={() => (actions.length ? undo() : setOpen('undo'))} disabled={(!actions.length && !canUndo) || busy || !!coach}><UndoIcon /></button>
           {me.hand.length ? <>{me.hand.map((s, i) => <button type="button" key={i} className={`piece${i === handIndex && !settling ? ' selected' : ''}`} aria-label={STONE_NAME[s]}
             aria-pressed={i === handIndex} data-stone={s} {...stoneHandlers(i)}><StoneArt stone={s} /><span>{STONE_NAME[s]}</span></button>)}
             <button type="button" className="round ok" aria-label="Zug beenden" disabled><CheckIcon /></button></>
@@ -489,10 +535,13 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
 
       {banner && <div className="banner" key={banner} role="status"><strong>{banner}</strong><span>{banner === 'Letzte Runde!' ? (took ? 'Du bist fertig, die anderen spielen noch zu Ende.' : 'Danach ist die Partie vorbei. Du bist noch einmal dran.') : 'Danach bist du fertig.'}</span></div>}
       {drag && stone && !canPreview && <div className="dragged" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}><StoneArt stone={stone} /></div>}
-      {paused && open === null && <PauseCard clock={clock!} who={who} names={names!} busy={busy} onResume={() => void online(table!.pause(false), () => {})} onMenu={() => setOpen('menu')} />}
+      {vote && <VoteCard game={table!.room.game!} names={names!} who={who} busy={busy} onVote={(yes) => void online(table!.vote!(yes), () => {})} />}
+      {open === 'undo' && table?.undo && <UndoSheet game={table.room.game!} names={names!} who={who} busy={busy} onAsk={(to) => void online(table.undo!(to), () => setOpen(null))} onClose={() => setOpen(null)} />}
+      {paused && !vote && open === null && <PauseCard clock={clock!} who={who} names={names!} busy={busy} onResume={() => void online(table!.pause(false), () => {})} onMenu={() => setOpen('menu')} />}
       {open === 'menu' && <Modal title="Pause" onClose={() => setOpen(null)}><div className="actions">
         <button type="button" className="primary" onClick={() => setOpen(null)}>Weiterspielen</button>
         {hasWebGL && !tutorial && <button type="button" onClick={() => setOpen('photo')}>Bild der Insel</button>}
+        {canUndo && <button type="button" onClick={() => setOpen('undo')}>Zug zurücknehmen</button>}
         <button type="button" onClick={() => setOpen('rules')}>Regeln</button>
         <button type="button" onClick={() => setOpen('settings')}>Einstellungen</button>
         {home}

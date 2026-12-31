@@ -1,4 +1,5 @@
-import { apply, canTake, newGame, type Action, type Game } from '../engine/game';
+import { askVote, dropVote, remember, tally, VOTE_MS } from './undo';
+import { adoptLate, apply, canTake, newGame, type Action, type Game } from '../engine/game';
 import { botFinish, botTurn, randomTurn } from '../engine/bot';
 import { ABANDONED_MS, newClock, OTHERS_WAIT_MS, pauseClock, refillClock, resumeClock, runClock, validSeconds } from './clock';
 import { cleanCode, hostOf, CODE_LENGTH, CODE_LETTERS, freeLook, looksOf, LOOKS, MAX_PLAYERS, NUDGE_MS, type OnlineGame, type Request, type RoomView, type Status } from './protocol';
@@ -31,13 +32,13 @@ const play = (g: Game, who: number, actions: Action[]): OnlineGame => actions.re
 /** Zieht für alle, die gegangen sind, bis jemand anderes an der Reihe ist. */
 function playForLeft(r: Room, now: number): Room {
   const left = r.game?.left ?? [];
-  if (r.status !== 'playing' || !left.length || r.game!.clock?.paused) return r;
+  if (r.status !== 'playing' || !left.length || r.game!.clock?.paused || r.game!.vote) return r;
   let g = r.game!;
   for (let i = 0; i < 12 && !g.over; i++) {
     const building = left.find((p) => g.players[p].building), who = building ?? (left.includes(g.taker) && canTake(g, g.taker) ? g.taker : -1);
     if (who < 0) break;
     if (building !== undefined) delete g.draft;
-    g = play(g, who, building !== undefined ? botFinish(g, who) : botTurn(g, who)!);
+    g = remember(g, play(g, who, building !== undefined ? botFinish(g, who) : botTurn(g, who)!), who, true);
   }
   if (g === r.game) return r;
   if (g.clock) g.clock = runClock(g, g.clock, now);
@@ -63,7 +64,7 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
   if (req.type === 'close') return me === hostOf(r) ? null : fail('Löschen kann nur, wer den Raum leitet.');
   if (req.type === 'leave') {
     if (r.members.length - left.length <= 1) return null;
-    if (r.game) return { ...r, game: { ...r.game, left: [...left, me] } };
+    if (r.game) return { ...r, game: tally({ ...r.game, left: [...left, me] }, now) };
     const stay = (_: unknown, i: number) => i !== me;
     return { ...r, names: r.names.filter(stay), looks: looksOf(r).filter(stay), members: r.members.filter(stay) };
   }
@@ -88,12 +89,27 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
     if (seconds) fresh.clock = newClock(fresh, seconds, now);
     return { ...r, status: 'playing', game: fresh };
   }
-  const g = r.status === 'playing' && r.game ? r.game : fail('Gerade läuft keine Partie.');
+  let g = r.status === 'playing' && r.game ? r.game : fail('Gerade läuft keine Partie.');
+  if (g.vote && now - g.vote.at >= VOTE_MS) {
+    g = dropVote(g, now, { who: g.vote.who, ok: false, at: g.vote.at });
+    if (req.type === 'vote') return { ...r, game: g };
+  }
+  if (req.type === 'vote') {
+    const v = g.vote;
+    if (!v || v.yes.includes(me) || v.no.includes(me)) return r;
+    if (v.who === me) return req.yes ? r : { ...r, game: dropVote(g, now) };
+    return { ...r, game: tally({ ...g, vote: { ...v, ...(req.yes ? { yes: [...v.yes, me] } : { no: [...v.no, me] }) } }, now) };
+  }
+  if (g.vote && req.type === 'timeout') return r;
+  if (g.vote && req.type !== 'draft') fail('Erst wird abgestimmt, ob ein Zug zurückgenommen wird.');
   if (req.type === 'pause') {
     if (!g.clock || !!g.clock.paused === !!req.on) return r;
     return { ...r, game: { ...g, clock: req.on ? pauseClock(g.clock, me, now) : resumeClock(g.clock, now) } };
   }
-  if (g.clock?.paused) return req.type === 'timeout' ? r : fail('Die Partie ist gerade pausiert.');
+  if (g.clock?.paused && !g.vote) return req.type === 'timeout' ? r : fail('Die Partie ist gerade pausiert.');
+  if (req.type === 'undo') return { ...r, game: askVote(g, me, req.to, now) ?? fail('Das lässt sich nicht mehr zurücknehmen.') };
+  // Der eigene Zug läuft danach einfach weiter, auch die Uhr.
+  if (req.type === 'adopt') return { ...r, game: adoptLate(g, me, String(req.card), readBuild(req.actions)) ?? fail('Dieses Tier geht gerade nicht.') };
   let next: OnlineGame, mover = me;
   if (req.type === 'take') {
     next = apply(g, me, { type: 'take', display: Number(req.display), card: req.card ?? null }) ?? fail('Das geht gerade nicht.');
@@ -121,6 +137,7 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
     mover = who;
     next = play(g, who, g.players[who].building ? botFinish(g, who) : botTurn(g, who)!);
   }
+  next = remember(g, next, mover);
   delete next.draft;
   if (g.clock) next.clock = runClock(next, g.clock, now, next.players[mover].building ? -1 : mover);
   return { ...r, game: next, status: next.over ? 'over' : 'playing' };

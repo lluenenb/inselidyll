@@ -84,8 +84,11 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
     const table: Table = {
       room,
       take: (display, card) => ask({ type: 'take', code: room.code, display, card }),
+      adopt: (card, actions) => { drafts.current.next = null; return ask({ type: 'adopt', code: room.code, card, actions }); },
       finish: (actions) => { drafts.current.next = null; return ask({ type: 'finish', code: room.code, actions }); },
       draft: (actions) => void draft(room.code, actions),
+      undo: (to) => ask({ type: 'undo', code: room.code, to }),
+      vote: (yes) => ask({ type: 'vote', code: room.code, yes }),
       nudge: () => ask({ type: 'nudge', code: room.code }),
       pause: (on) => ask({ type: 'pause', code: room.code, on }),
       timeout: (actions) => { drafts.current.next = null; return ask({ type: 'timeout', code: room.code, actions }); },

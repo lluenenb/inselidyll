@@ -41,15 +41,22 @@ function Cards({ ids, label, children }: { ids: string[]; label: string; childre
   </>;
 }
 
+const face = (id: string, placed?: number) => { const a = animal(id); return <>
+  <img src={bigCardImage(id)} alt="" width="900" height="640" draggable={false} />
+  <span className="face"><span className="face-top"><b>{a.name}</b><span className="card-points">{a.points.map((p, i) => <i key={p} className={i < (placed ?? 0) ? 'on' : ''}>{p}</i>)}</span></span>
+    <span className="face-text"><Habitat text={a.habitat} /></span></span></>; };
+
+/** Nur die Tiere, wenn man beim Bauen nachträglich eines nimmt. */
+export function AnimalChooser({ ids, card, canTakeAnimal, onCard }: { ids: string[]; card: string | null; canTakeAnimal: (id: string) => boolean; onCard: (id: string) => void }) {
+  return <Cards ids={ids} label="Tierkarten zur Auswahl">{(id) => <button type="button" key={id} data-card={id} aria-pressed={card === id}
+    className={`wide-card${card === id ? ' selected' : ''}${canTakeAnimal(id) ? '' : ' dim'}`} onClick={() => onCard(id)}>{face(id)}{card === id && <em aria-hidden="true">✓</em>}</button>}</Cards>;
+}
+
 /** Auswahl für große Schrift: Steine und Tiere in Reitern statt übereinander, ohne eigenes Hinweisfenster. */
 export function Chooser({ displays, market, mine, active, busy, display, card, canTakeAnimal, room, onDisplay, onCard, onEnlarge, onTake }: Props) {
   const [tab, setTab] = useState<Tab>('stones');
   useEffect(() => { if (active) setTab('stones'); }, [active]);
   const shown = tab === 'mine' && !mine.length ? 'stones' : tab;
-  const face = (id: string, placed?: number) => { const a = animal(id); return <>
-    <img src={bigCardImage(id)} alt="" width="900" height="640" draggable={false} />
-    <span className="face"><span className="face-top"><b>{a.name}</b><span className="card-points">{a.points.map((p, i) => <i key={p} className={i < (placed ?? 0) ? 'on' : ''}>{p}</i>)}</span></span>
-      <span className="face-text"><Habitat text={a.habitat} /></span></span></>; };
   const tabs: [Tab, string][] = [['stones', 'Steine'], ['animals', 'Tiere'], ...(mine.length ? [['mine', 'Meine'] as [Tab, string]] : [])];
   const done = { stones: display !== null, animals: card !== null, mine: false };
   return <>

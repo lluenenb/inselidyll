@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { botFinish } from '../engine/bot';
-import { apply, canTake, newGame, type Action, type Game } from '../engine/game';
+import { adoptLate, apply, canTake, newGame, type Action, type Game } from '../engine/game';
 import { levelTurn } from '../engine/levels';
 import { GameScreen } from './GameScreen';
 import { saveSession, type Session } from './storage';
@@ -55,6 +55,7 @@ export function BotGame({ start, onMenu }: { start: Session; onMenu: () => void 
   const table: Table = {
     room, bots: true, skip: who >= 0 ? skip : undefined,
     take: (display, card) => move([{ type: 'take', display, card }]),
+    adopt: async (card, actions) => { const g = adoptLate(game, 0, card, actions); if (g) put(g); },
     finish: (actions) => move([...actions, { type: 'finish' }]),
     draft: (actions) => { mine.current = actions; save(game); },
     again: async () => { mine.current = []; plan.current = null; put(newGame(bots.names.length, Math.floor(Math.random() * 2 ** 31), 'turns', game.packs)); },

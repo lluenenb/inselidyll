@@ -1,9 +1,10 @@
 import { FIGURES } from '../engine/animals';
 import type { Action, Game, Mode } from '../engine/game';
 import type { Clock } from './clock';
+import type { Step, UndoTo, Vote, Voted } from './undo';
 
 /** Spielstand eines Raums, auf Wunsch mit Zeit pro Zug. */
-export type OnlineGame = Game & { clock?: Clock; /** Plätze, die das Spiel verlassen haben. Dort zieht der Computer. */ left?: number[] };
+export type OnlineGame = Game & { clock?: Clock; /** Plätze, die das Spiel verlassen haben. Dort zieht der Computer. */ left?: number[]; /** Zum Zurücknehmen auf Abstimmung. */ steps?: Step[]; vote?: Vote; voted?: Voted };
 export type Status = 'lobby' | 'playing' | 'over';
 /** Was alle in einem Raum sehen. Beutel und Kartenstapel sind darin immer leer. */
 export interface RoomView {
@@ -35,6 +36,10 @@ export type Request =
   /** Zwischenstand beim Bauen, damit die anderen live zusehen. */
   | { type: 'draft'; code: string; actions: Action[] }
   | { type: 'take'; code: string; display: number; card: string | null }
+  /** Um Erlaubnis bitten, den eigenen Zug zurückzunehmen, und darüber abstimmen. */
+  | { type: 'undo'; code: string; to: UndoTo }
+  | { type: 'vote'; code: string; yes: boolean }
+  | { type: 'adopt'; code: string; card: string; actions: Action[] }
   /** Der ganze Bauteil des Zugs auf einmal; der Server prüft jeden Schritt. */
   | { type: 'finish'; code: string; actions: Action[] };
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cellAt, HEXES, NEIGHBORS } from './board';
 import { ANIMALS, animal, habitats } from './animals';
 import { botFinish, botTurn } from './bot';
-import { apply, canTake, emptyBoard, freeCells, newGame, score, type Game } from './game';
+import { adoptLate, apply, canTake, emptyBoard, freeCells, newGame, score, type Action, type Game } from './game';
 import { canPlace, longestRiver, riverPoints, scoreLandscape, stoneCounts, type Cell, type Stone } from './landscape';
 
 const board = (stacks: [q: number, r: number, ...s: Stone[]][]): Cell[] => {
@@ -168,6 +168,33 @@ describe('Ganze Partien', () => {
     const pick = g.market[2], next = apply(g, 0, { type: 'take', display: 0, card: pick })!;
     expect(next.market.filter((_, i) => i !== 2)).toEqual(g.market.filter((_, i) => i !== 2));
     expect(next.skipped).toBe(0);
+  });
+  it('nachträglich ein Tier: einmal pro Zug, und erst der ganze Zug ohne Tier zählt als Auslassen', () => {
+    const g = apply(newGame(2, 9, 'turns'), 0, { type: 'take', display: 0, card: null })!, [a, b] = g.market;
+    const late = apply(g, 0, { type: 'adopt', card: a })!;
+    expect(late.players[0].cards).toEqual([{ id: a, placed: 0 }]);
+    expect(late.market).toHaveLength(5);
+    expect(late.market).not.toContain(a);
+    expect(apply(late, 0, { type: 'adopt', card: b })).toBeNull();
+    expect(apply(g, 1, { type: 'adopt', card: b })).toBeNull();
+    const done = botFinish(late, 0).reduce((x, y) => apply(x, 0, y)!, late), none = botFinish(g, 0).reduce((x, y) => apply(x, 0, y)!, g);
+    expect([done.skipped, none.skipped]).toEqual([0, 1]);
+    expect(done.players[0].took).toBeUndefined();
+    const with1 = apply(newGame(2, 9, 'turns'), 0, { type: 'take', display: 0, card: a })!;
+    expect(apply(with1, 0, { type: 'adopt', card: b })).toBeNull();
+  });
+  it('wird beim Bauen eine von vier Karten voll, ist danach Platz für ein neues Tier', () => {
+    const g = newGame(1, 4), p = g.players[0];
+    p.cards = ['bat', 'bear', 'trout', 'frog'].map((id) => ({ id, placed: id === 'frog' ? animal('frog').points.length - 1 : 0 }));
+    p.cells[0].stack = ['water'];
+    g.displays[0] = ['leaf', 'leaf', 'leaf'];
+    g.market = ['duck', 'mouse', 'ray', 'hare', 'koala'];
+    const t = apply(g, 0, { type: 'take', display: 0, card: null })!, near = NEIGHBORS[0][0];
+    expect(adoptLate(t, 0, 'duck', [])).toBeNull();
+    const steps: Action[] = [{ type: 'place', hand: 0, cell: near }, { type: 'settle', card: 'frog', cell: 0 }];
+    const next = adoptLate(t, 0, 'duck', steps)!;
+    expect(next.players[0].hand).toHaveLength(2);
+    expect(next.players[0].cards).toHaveLength(5);
   });
   it('Zusatzpaket: kommt nur auf Wunsch dazu, jedes Tier einmal', () => {
     const plain = newGame(5, 3), extra = newGame(5, 3, 'turns', ['thailand', 'gibtsnicht']);
