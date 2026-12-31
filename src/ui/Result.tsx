@@ -3,6 +3,7 @@ import type { Score } from '../engine/game';
 import type { Kind } from '../engine/landscape';
 import { animalImage } from '../scene/cardArt';
 import { CameraIcon, KIND_COLOR, KIND_NAME } from './icons';
+import { playedText } from './PlayedTime';
 import { Modal } from './Modal';
 
 export const RANKS: [number, string, string][] = [
@@ -15,12 +16,14 @@ export const RANKS: [number, string, string][] = [
 
 interface Props {
   scores: Score[]; me: number; names?: string[]; looks: string[]; best: number; isRecord: boolean;
+  /** Verbrauchte Spielzeit je Person, wenn mitgezählt. */
+  played?: number[];
   /** Fehlt online für alle, die den Raum nicht eröffnet haben. */
   host?: string;
   onAgain?: () => void; onPhoto?: () => void; onLook: () => void; onFinale: () => void; onMenu: () => void;
 }
 
-export function Result({ scores, me, names, looks, best, isRecord, host, onAgain, onPhoto, onLook, onFinale, onMenu }: Props) {
+export function Result({ scores, me, names, looks, best, isRecord, played, host, onAgain, onPhoto, onLook, onFinale, onMenu }: Props) {
   const score = scores[me];
   // Zu mehreren zeigt ein Tipp auf eine Person deren Verteilung, am Anfang steht die eigene.
   const [at, setAt] = useState(me);
@@ -36,7 +39,7 @@ export function Result({ scores, me, names, looks, best, isRecord, host, onAgain
     <Modal title={title} onClose={onLook}>
       <div className="result">
         {names ? <ol className="ranking">{order.map(({ i, n }) => <li key={i} className={`${i === me ? 'me' : ''}${i === at ? ' at' : ''}`}><button type="button" aria-pressed={i === at} aria-label={`${i === me ? 'Deine Punkte' : `Punkte von ${names[i]}`}: ${n}, Verteilung zeigen`} onClick={() => setAt(i)}>
-          <b>{order.filter((o) => o.n > n).length + 1}.</b><img src={animalImage(looks[i])} alt="" /><span>{names[i]}</span><strong>{n}</strong></button></li>)}</ol>
+          <b>{order.filter((o) => o.n > n).length + 1}.</b><img src={animalImage(looks[i])} alt="" /><span>{names[i]}</span>{played && <time aria-label={`Spielzeit ${playedText(played[i])}`}>{playedText(played[i])}</time>}<strong>{n}</strong></button></li>)}</ol>
         : <><p className="result-total"><strong>{score.total}</strong> Punkte</p><p>{RANKS[rank][2]} {next && `Noch ${next[0] - score.total} bis „${next[1]}“.`}</p></>}
         <p className="result-best">{isRecord ? 'Dein neuer Rekord!' : `Dein Rekord: ${best}`}</p>
         {names && <h3>{at === me ? 'Deine Punkte' : `Punkte von ${names[at]}`}</h3>}

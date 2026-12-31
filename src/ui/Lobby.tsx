@@ -7,6 +7,7 @@ import { animalImage } from '../scene/cardArt';
 import { GameScreen } from './GameScreen';
 import { loadPacks, PackPicker } from './packs';
 import { loadSeconds, TimePicker } from './TimePicker';
+import { loadPlayed, PlayedPicker } from './PlayedTime';
 import { BackIcon } from './icons';
 import { LeaveSheet } from './LeaveSheet';
 import { LookPicker } from './LookPicker';
@@ -34,6 +35,7 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
   const [mode, setMode] = useState<Mode>('turns');
   const [packs, setPacks] = useState(loadPacks);
   const [seconds, setSeconds] = useState<number | null>(loadSeconds);
+  const [played, setPlayed] = useState(loadPlayed);
   const version = useRef(0);
   const drafts = useRef<{ busy: boolean; next: Action[] | null }>({ busy: false, next: null });
 
@@ -123,8 +125,9 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
             {room.names[i] ? <><img src={animalImage(looks[i])} alt="" /><span>{room.names[i]}{i === room.me && ' (du)'}</span>{i === room.me && <button type="button" disabled={busy} onClick={() => setPicking(true)}>Tier ändern</button>}</> : <span>Noch frei</span>}</li>)}</ul>
           {room.me === 0 && <div className="modes" role="radiogroup" aria-label="Spielweise">{MODES.map((m) => <button type="button" key={m.id} role="radio" aria-checked={mode === m.id} className={mode === m.id ? 'selected' : ''} onClick={() => setMode(m.id)}><b>{m.name}</b><span>{m.text}</span></button>)}</div>}
           {room.me === 0 && <TimePicker onChange={setSeconds} />}
+          {room.me === 0 && <PlayedPicker onChange={setPlayed} />}
           {room.me === 0 && <PackPicker onChange={setPacks} />}
-          {room.me === 0 ? <button type="button" className="primary" disabled={busy || room.names.length < 2} onClick={() => void attempt({ type: 'start', code: room.code, mode, packs, seconds })}>
+          {room.me === 0 ? <button type="button" className="primary" disabled={busy || room.names.length < 2} onClick={() => void attempt({ type: 'start', code: room.code, mode, packs, seconds, played })}>
             {room.names.length < 2 ? 'Warte auf Mitspielende …' : `Mit ${room.names.length} Personen starten`}</button>
             : <p className="calm">{room.names[0]} startet die Partie.</p>}
           <button type="button" disabled={busy} onClick={() => setLeaving(true)}>Raum verlassen</button>

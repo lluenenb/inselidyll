@@ -1,3 +1,4 @@
+import { countPlayed, newPlayed } from './played';
 import { askVote, dropVote, remember, tally, VOTE_MS } from './undo';
 import { adoptLate, apply, canTake, newGame, type Action, type Game } from '../engine/game';
 import { botFinish, botTurn, randomTurn } from '../engine/bot';
@@ -86,6 +87,7 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
     const packs = req.type === 'start' ? req.packs : r.game?.packs;
     const seconds = validSeconds(req.type === 'start' ? req.seconds : r.game?.clock?.seconds);
     const fresh: OnlineGame = newGame(r.members.length, randomInt(2 ** 31), mode === 'overlap' ? 'overlap' : 'turns', Array.isArray(packs) ? packs : []);
+    if (req.type === 'start' ? req.played === true : r.game?.played) fresh.played = newPlayed(r.members.length);
     if (seconds) fresh.clock = newClock(fresh, seconds, now);
     return { ...r, status: 'playing', game: fresh };
   }
@@ -164,7 +166,7 @@ export async function handle(store: Store, uid: string, req: Request, now = Date
     const next = change(room, uid, req, now);
     if (next === room) return view(room, uid, now);
     if (!next) { await store.remove(code); return view(room, uid, now); }
-    const saved = { ...playForLeft(next, now), version: room.version + 1, changed: now };
+    const moved = playForLeft(next, now), saved = { ...moved, game: moved.game && countPlayed(moved.game, now), version: room.version + 1, changed: now };
     if (await store.save(saved, room.version)) return view(saved, uid, now);
   }
   return fail('Gerade ist viel los. Versuch es noch einmal.');

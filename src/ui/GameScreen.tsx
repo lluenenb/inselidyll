@@ -15,6 +15,7 @@ import { LeaveSheet } from './LeaveSheet';
 import { PhotoSheet } from './PhotoSheet';
 import { ScoreSheet } from './ScoreSheet';
 import { TableAnimals } from './TableAnimals';
+import { PlayedTime } from './PlayedTime';
 import { UndoSheet, VoteCard } from './VoteCard';
 import { VOTE_MS } from '../online/undo';
 import { ClockButton, PauseCard, Ring } from './TurnClock';
@@ -152,7 +153,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     else if (back.length && names?.[back[0]]) say(`${names[back[0]]} ist wieder da.`);
   }, [left.join()]);
   const live = table?.room.game?.mode === 'turns';
-  const clock = table?.room.game?.clock;
+  const clock = table?.room.game?.clock, played = table?.room.game?.played;
   const paused = !!clock?.paused && !base.over;
   /** Zeit um: Der eigene Stand geht mit, den Rest lost der Server aus. */
   const expire = (mine: boolean) => {
@@ -465,9 +466,9 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         <div className="bar">
           {!names && <button type="button" className="points" aria-label={`${points.total} Punkte, Aufschlüsselung zeigen`} onClick={() => setOpen('score')}><strong key={points.total}>{points.total}</strong><span>{points.total === 1 ? 'Punkt' : 'Punkte'}</span></button>}
           {names && <div className="seats">{names.map((n, i) => i === who ? <button type="button" key={i} aria-pressed={watching === null} className={`seat own${watching === null ? ' selected' : ''}${active === who ? ' active' : ''}`}
-            aria-label={watching === null ? `Du, ${points.total} Punkte, Aufschlüsselung zeigen` : 'Zurück zu deiner Insel'} onClick={() => (watching === null ? setOpen('score') : setWatching(null))}>{clock && <Ring clock={clock} who={i} />}<img src={animalImage(looks[i])} alt="" /><span>Du</span><b key={points.total}>{points.total}</b></button>
+            aria-label={watching === null ? `Du, ${points.total} Punkte, Aufschlüsselung zeigen` : 'Zurück zu deiner Insel'} onClick={() => (watching === null ? setOpen('score') : setWatching(null))}>{clock && <Ring clock={clock} who={i} />}<img src={animalImage(looks[i])} alt="" /><span>Du</span>{played && <PlayedTime played={played} who={i} />}<b key={points.total}>{points.total}</b></button>
             : <button type="button" key={i} aria-pressed={watching === i} className={`seat${watching === i ? ' selected' : ''}${!game.over && (game.players[i].building || waitingFor === i) ? ' active' : ''}${left.includes(i) ? ' gone' : ''}`}
-            aria-label={watching === i ? `${n}, ${score(game.players[i]).total} Punkte, Aufschlüsselung zeigen` : `Insel von ${n} ansehen`} onClick={() => (watching === i ? setOpen('score') : setWatching(i))}>{clock && <Ring clock={clock} who={i} />}<img src={animalImage(looks[i])} alt="" /><span>{n}</span><b>{score(game.players[i]).total}</b></button>)}</div>}
+            aria-label={watching === i ? `${n}, ${score(game.players[i]).total} Punkte, Aufschlüsselung zeigen` : `Insel von ${n} ansehen`} onClick={() => (watching === i ? setOpen('score') : setWatching(i))}>{clock && <Ring clock={clock} who={i} />}<img src={animalImage(looks[i])} alt="" /><span>{n}</span>{played && <PlayedTime played={played} who={i} />}<b>{score(game.players[i]).total}</b></button>)}</div>}
           <button type="button" className="round" aria-label="Menü" onClick={() => setOpen('menu')}><MenuIcon /></button>
         </div>
         {clock && !game.over && <ClockButton clock={clock} who={who} active={active} names={names!} onExpire={expire} onPause={() => void online(table!.pause(true), () => {})} />}
@@ -555,7 +556,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       {open === 'rules' && <Rules onClose={() => setOpen(null)} />}
       {open === 'score' && <ScoreSheet players={game.players} names={names} looks={looks} who={who} at={watching ?? who} onPick={(i) => setWatching(i === who ? null : i)} onClose={() => setOpen(null)} />}
       {game.over && finale && <Finale players={game.players} names={names} looks={looks} me={who} sceneRef={scene} onIsland={(island) => setFinale({ island })} onDone={() => { setFinale(null); setResult(true); }} />}
-      {game.over && result && <Result onFinale={() => { setResult(false); setFinale({ island: who }); }} looks={looks} scores={game.players.map(score)} me={who} names={names} best={record.best} isRecord={record.isNew}
+      {game.over && result && <Result played={played?.ms} onFinale={() => { setResult(false); setFinale({ island: who }); }} looks={looks} scores={game.players.map(score)} me={who} names={names} best={record.best} isRecord={record.isNew}
         host={table && names![hostOf(table.room)]} onAgain={!table ? onNew : who === hostOf(table.room) ? () => void online(table.again(), () => setResult(false)) : undefined} onPhoto={hasWebGL ? () => setOpen('photo') : undefined} onLook={() => setResult(false)} onMenu={onMenu} />}
     </main></EnlargeCard.Provider>
   );

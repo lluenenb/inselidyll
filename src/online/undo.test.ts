@@ -4,7 +4,7 @@ import { handle, type Room, type Store } from './server';
 import type { Request } from './protocol';
 import { VOTE_MS } from './undo';
 
-async function start(n: number, seconds: number | null = null) {
+async function start(n: number, seconds: number | null = null, played = false) {
   const rooms = new Map<string, Room>();
   const store: Store = {
     load: async (c) => structuredClone(rooms.get(c) ?? null), insert: async (r) => (rooms.set(r.code, structuredClone(r)), true),
@@ -13,7 +13,7 @@ async function start(n: number, seconds: number | null = null) {
   const { code } = await handle(store, 'u0', { type: 'create', name: 'A' });
   const call = (u: number, r: object, now = 1000) => handle(store, `u${u}`, { code, ...r } as Request, now);
   for (let i = 1; i < n; i++) await call(i, { type: 'join', name: `P${i}` });
-  await call(0, { type: 'start', mode: 'turns', seconds });
+  await call(0, { type: 'start', mode: 'turns', seconds, played });
   const game = () => structuredClone(rooms.get(code)!.game!);
   const take = (u: number, tier = true, now?: number) => call(u, { type: 'take', display: 0, card: tier ? game().market.find((id) => !game().players[u].cards.some((c) => c.id === id)) : null }, now);
   const finish = (u: number, now?: number) => call(u, { type: 'finish', actions: botFinish(game(), u).slice(0, -1) }, now);
@@ -57,6 +57,16 @@ describe('Zug zurücknehmen auf Abstimmung', () => {
     expect(t.game().clock).toMatchObject({ paused: null, ends: [101000, null] }); expect(t.game().skipped).toBe(0);
     await t.take(0, true, 41000); await t.finish(0, 42000); await t.take(1, true, 43000); await t.finish(1, 44000);
     await expect(t.call(0, { type: 'undo', to: 'finish' }, 45000)).rejects.toThrow('nicht mehr');
+  });
+  it('Spielzeit zählt nur, wer dran ist; Abstimmung und Pause zählen nicht', async () => {
+    const t = await start(2, 60); expect(t.game().played).toBeUndefined();
+    const u = await start(2, 600, true), ms = () => t2().played!.ms, t2 = u.game;
+    await u.take(0, true, 6000); expect(ms()).toEqual([0, 0]); expect(t2().played!.from).toEqual([1000, null]);
+    await u.finish(0, 21000); expect(ms()).toEqual([20000, 0]);
+    await u.call(0, { type: 'undo', to: 'finish' }, 31000); expect(ms()).toEqual([20000, 10000]);
+    await u.call(1, { type: 'vote', yes: true }, 71000); await u.call(0, { type: 'pause', on: true }, 76000);
+    await u.call(0, { type: 'pause', on: false }, 99000); await u.finish(0, 100000);
+    expect(ms()).toEqual([26000, 10000]); expect(t2().played!.from).toEqual([null, 100000]);
   });
   it('viele zufällige Rücknahmen: Steine und Tiere bleiben vollständig', async () => {
     const t = await start(2), sum = (g: any) => [g.bag.length + g.displays.flat().length + g.players.flatMap((p: any) => [...p.hand, ...p.cells.flatMap((c: any) => c.stack)]).length, new Set([...g.deck, ...g.market, ...g.players.flatMap((p: any) => p.cards.map((c: any) => c.id))]).size, g.deck.length + g.market.length + g.players.flatMap((p: any) => p.cards).length];

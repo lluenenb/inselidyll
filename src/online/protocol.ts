@@ -1,10 +1,11 @@
 import { FIGURES } from '../engine/animals';
 import type { Action, Game, Mode } from '../engine/game';
 import type { Clock } from './clock';
+import type { Played } from './played';
 import type { Step, UndoTo, Vote, Voted } from './undo';
 
 /** Spielstand eines Raums, auf Wunsch mit Zeit pro Zug. */
-export type OnlineGame = Game & { clock?: Clock; /** Plätze, die das Spiel verlassen haben. Dort zieht der Computer. */ left?: number[]; /** Zum Zurücknehmen auf Abstimmung. */ steps?: Step[]; vote?: Vote; voted?: Voted };
+export type OnlineGame = Game & { clock?: Clock; /** Plätze, die das Spiel verlassen haben. Dort zieht der Computer. */ left?: number[]; /** Zum Zurücknehmen auf Abstimmung. */ steps?: Step[]; vote?: Vote; voted?: Voted; /** Verbrauchte Spielzeit, wenn gewünscht. */ played?: Played };
 export type Status = 'lobby' | 'playing' | 'over';
 /** Was alle in einem Raum sehen. Beutel und Kartenstapel sind darin immer leer. */
 export interface RoomView {
@@ -29,7 +30,7 @@ export type Request =
   | { type: 'get' | 'again' | 'nudge'; code: string }
   /** `leave`: nur ich gehe. `close`: Raum für alle löschen. */
   | { type: 'leave' | 'close'; code: string }
-  | { type: 'start'; code: string; mode: Mode; packs?: string[]; seconds?: number | null }
+  | { type: 'start'; code: string; mode: Mode; packs?: string[]; seconds?: number | null; played?: boolean }
   | { type: 'pause'; code: string; on: boolean }
   /** Die Zeit ist um. Die eigene Person schickt mit, was sie schon gebaut hat. */
   | { type: 'timeout'; code: string; actions: Action[] }
