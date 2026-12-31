@@ -31,6 +31,9 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
   const [code, setCode] = useState(invited);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(!!invited);
+  // Läuft die Partie schon, kann man mit einem neuen Gerät einen Platz übernehmen.
+  const [seats, setSeats] = useState<RoomView | null>(null);
+  const [mine, setMine] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [mode, setMode] = useState<Mode>('turns');
   const [packs, setPacks] = useState(loadPacks);
@@ -57,16 +60,33 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
     try { await ask(req); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
 
+  /** Beitreten, oder bei laufender Partie fragen, wer man ist. */
+  const join = async (to: string) => {
+    setBusy(true); setError('');
+    try { await ask({ type: 'join', code: to, name, look }); }
+    catch (e) {
+      const told = (e as Error).message;
+      if (!told.startsWith('Diese Partie läuft') || !(await showSeats(to))) setError(told);
+    } finally { setBusy(false); }
+  };
+  const showSeats = async (to: string) => {
+    const v = await send({ type: 'peek', code: to }).catch(() => null);
+    if (!v || v.status === 'lobby' || v.me >= 0) return false;
+    setMine(null); setSeats(v);
+    return true;
+  };
+
   // Wer schon im Raum sitzt, landet nach dem Neuladen direkt wieder dort.
-  useEffect(() => { if (invited) void ask({ type: 'get', code: invited }).catch(() => {}).finally(() => setBusy(false)); }, []);
+  useEffect(() => { if (invited) void ask({ type: 'get', code: invited }).catch((e: Error) => (e.message.startsWith('Du gehörst nicht') ? showSeats(invited) : undefined)).finally(() => setBusy(false)); }, []);
   const roomCode = room?.code;
   /** Zurück zum Formular für einen neuen Raum. */
   const reset = useCallback((message = '') => {
+    setSeats(null);
     version.current = 0; drafts.current = { busy: false, next: null };
     rememberRoom(''); history.replaceState(null, '', location.pathname + location.search);
     setInvited(''); setCode(''); setRoom(null); setError(message);
   }, []);
-  useEffect(() => (roomCode ? follow(roomCode, receive, () => reset('Der Raum wurde gelöscht.')) : undefined), [roomCode, receive, reset]);
+  useEffect(() => (roomCode ? follow(roomCode, receive, (moved) => reset(moved ? 'Dein Platz wird jetzt auf einem anderen Gerät gespielt.' : 'Der Raum wurde gelöscht.')) : undefined), [roomCode, receive, reset]);
 
   const leave = () => { rememberRoom(room?.code ?? ''); history.replaceState(null, '', location.pathname + location.search); onMenu(); };
 
@@ -117,7 +137,7 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
   return (
     <main className="lobby">
       <div className="lobby-box">
-        <header><button type="button" className="round" aria-label="Zurück" onClick={leave}><BackIcon /></button><h1>{room ? 'Euer Raum' : 'Zusammen spielen'}</h1></header>
+        <header><button type="button" className="round" aria-label="Zurück" onClick={leave}><BackIcon /></button><h1>{room ? 'Euer Raum' : seats ? 'Wer bist du?' : 'Zusammen spielen'}</h1></header>
         {room ? <>
           <p className="code" aria-label={`Raumcode ${room.code}`}>{room.code}</p>
           <button type="button" className="primary" onClick={() => void share()}>{copied ? 'Link kopiert' : 'Einladungslink teilen'}</button>
@@ -131,14 +151,21 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
             {room.names.length < 2 ? 'Warte auf Mitspielende …' : `Mit ${room.names.length} Personen starten`}</button>
             : <p className="calm">{room.names[0]} startet die Partie.</p>}
           <button type="button" disabled={busy} onClick={() => setLeaving(true)}>Raum verlassen</button>
+        </> : seats ? <>
+          <p className="code" aria-label={`Raumcode ${seats.code}`}>{seats.code}</p>
+          <p className="calm">Diese Partie läuft schon. Tippe an, wer du bist, und spiele auf diesem Gerät weiter.</p>
+          <div className="who-list" role="radiogroup" aria-label="Wer bist du?">{seats.names.map((n, i) => <button type="button" key={i} role="radio" aria-checked={mine === i} className={mine === i ? 'selected' : ''} onClick={() => setMine(i)}><img src={animalImage(looksOf(seats)[i])} alt="" /><span>{n}</span></button>)}</div>
+          <button type="button" className="primary" disabled={busy || mine === null} onClick={() => void attempt({ type: 'claim', code: seats.code, seat: mine! })}>{mine === null ? 'Wähle deinen Namen' : `Als ${seats.names[mine]} weiterspielen`}</button>
+          {mine !== null && <p className="calm">Lief {seats.names[mine]} bisher auf einem anderen Gerät, endet die Partie dort.</p>}
+          <button type="button" disabled={busy} onClick={() => { setSeats(null); setInvited(''); setCode(''); }}>Anderer Raum</button>
         </> : <>
           <button type="button" className="look" onClick={() => setPicking(true)}><img src={animalImage(look)} alt="" /><span><b>{animal(look).name}</b>Tier ändern</span></button>
           <label>Dein Name<input id="name" value={name} maxLength={16} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
-          {invited ? <button type="button" className="primary" disabled={busy || !name.trim()} onClick={() => { remember(); void attempt({ type: 'join', code: invited, name, look }); }}>Raum {invited} beitreten</button> : <>
+          {invited ? <button type="button" className="primary" disabled={busy || !name.trim()} onClick={() => { remember(); void join(invited); }}>Raum {invited} beitreten</button> : <>
             <button type="button" className="primary" disabled={busy || !name.trim()} onClick={() => { remember(); void attempt({ type: 'create', name, look }); }}>Neuen Raum eröffnen</button>
             <p className="or">oder mit Code beitreten</p>
             <div className="join"><input id="code" aria-label="Raumcode" placeholder="Code" value={code} autoCapitalize="characters" autoComplete="off" onChange={(e) => setCode(cleanCode(e.target.value))} />
-              <button type="button" disabled={busy || !name.trim() || code.length < CODE_LENGTH} onClick={() => { remember(); void attempt({ type: 'join', code, name, look }); }}>Beitreten</button></div></>}
+              <button type="button" disabled={busy || !name.trim() || code.length < CODE_LENGTH} onClick={() => { remember(); void join(code); }}>Beitreten</button></div></>}
           <p className="calm">2 bis 5 Personen, ohne Anmeldung. Dein Name ist nur im Raum sichtbar.</p>
         </>}
         {leaving && room && <LeaveSheet room={room} onQuit={quit} onClose={() => setLeaving(false)} />}

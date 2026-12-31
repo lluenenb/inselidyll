@@ -5,7 +5,7 @@ import type { Played } from './played';
 import type { Step, UndoTo, Vote, Voted } from './undo';
 
 /** Spielstand eines Raums, auf Wunsch mit Zeit pro Zug. */
-export type OnlineGame = Game & { clock?: Clock; /** Plätze, die das Spiel verlassen haben. Dort zieht der Computer. */ left?: number[]; /** Zum Zurücknehmen auf Abstimmung. */ steps?: Step[]; vote?: Vote; voted?: Voted; /** Verbrauchte Spielzeit, wenn gewünscht. */ played?: Played; /** Pause in einer Partie ohne Zeitlimit; sonst hält die Uhr sie fest. */ halt?: { at: number; by: number } };
+export type OnlineGame = Game & { clock?: Clock; /** Plätze, die das Spiel verlassen haben. Dort zieht der Computer. */ left?: number[]; /** Zum Zurücknehmen auf Abstimmung. */ steps?: Step[]; vote?: Vote; voted?: Voted; /** Verbrauchte Spielzeit, wenn gewünscht. */ played?: Played; /** Zuletzt auf ein anderes Gerät gewechselter Platz. */ moved?: { who: number; at: number }; /** Pause in einer Partie ohne Zeitlimit; sonst hält die Uhr sie fest. */ halt?: { at: number; by: number } };
 export type Status = 'lobby' | 'playing' | 'over';
 /** Was alle in einem Raum sehen. Beutel und Kartenstapel sind darin immer leer. */
 export interface RoomView {
@@ -27,6 +27,9 @@ export type Request =
   | { type: 'create'; name: string; look?: string }
   | { type: 'join'; code: string; name: string; look?: string }
   | { type: 'look'; code: string; look: string }
+  /** Wer sitzt in diesem Raum? Und: einen Platz mit diesem Gerät übernehmen. */
+  | { type: 'peek'; code: string }
+  | { type: 'claim'; code: string; seat: number }
   | { type: 'get' | 'again' | 'nudge'; code: string }
   /** `leave`: nur ich gehe. `close`: Raum für alle löschen. */
   | { type: 'leave' | 'close'; code: string }

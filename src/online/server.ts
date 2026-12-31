@@ -50,7 +50,7 @@ function playForLeft(r: Room, now: number): Room {
 const readBuild = (actions: unknown): Action[] => (Array.isArray(actions) && actions.length <= 40 && actions.every((a) => a?.type === 'place' || a?.type === 'settle') ? actions : fail('Dieser Zug ist nicht erlaubt.'));
 
 /** `null`: Der Raum wird gelöscht. */
-function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | 'get' }>, now: number): Room | null {
+function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | 'get' | 'peek' }>, now: number): Room | null {
   const me = r.members.indexOf(uid), left = r.game?.left ?? [];
   if (req.type === 'join') {
     // Wer gegangen ist, kann mit dem Link wieder einsteigen.
@@ -59,6 +59,12 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
     if (r.status !== 'lobby') fail('Diese Partie läuft schon.');
     if (r.members.length >= MAX_PLAYERS) fail('Der Raum ist voll.');
     return { ...r, names: [...r.names, cleanName(req.name)], looks: [...looksOf(r), freeLook(req.look, looksOf(r))], members: [...r.members, uid] };
+  }
+  if (req.type === 'claim') {
+    if (me >= 0) return r;
+    const at = Number(req.seat);
+    if (r.status === 'lobby' || !r.game || !Number.isInteger(at) || !r.members[at]) fail('Diesen Platz gibt es nicht.');
+    return { ...r, members: r.members.map((m, i) => (i === at ? uid : m)), game: { ...r.game!, left: left.filter((i) => i !== at), moved: { who: at, at: now } } };
   }
   if (me < 0) fail('Du gehörst nicht zu diesem Raum.');
   if (left.includes(me)) fail('Du hast dieses Spiel verlassen.');
@@ -160,6 +166,8 @@ export async function handle(store: Store, uid: string, req: Request, now = Date
   const code = cleanCode(String(req.code ?? ''));
   for (let i = 0; i < 6; i++) {
     const room = await store.load(code) ?? fail('Diesen Raum gibt es nicht. Prüfe den Code.');
+    // Wer den Code kennt, sieht nur Namen und Tiere, nicht die Partie.
+    if (req.type === 'peek') return { ...view(room, uid, now), game: null };
     if (req.type === 'get') {
       if (room.game?.left?.includes(room.members.indexOf(uid))) fail('Du hast dieses Spiel verlassen.');
       return room.members.includes(uid) ? view(room, uid, now) : fail('Du gehörst nicht zu diesem Raum.');

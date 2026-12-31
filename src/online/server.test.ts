@@ -29,6 +29,20 @@ describe('Online-Raum', () => {
     expect((await call(0, { type: 'start', mode: 'overlap' })).game!.players).toHaveLength(5);
     await expect(handle(store, 'u9', { type: 'get', code })).rejects.toThrow('gehörst nicht');
   });
+  it('mit einem neuen Gerät übernimmt man seinen Platz in der laufenden Partie', async () => {
+    const { store, code, call } = await table(3);
+    await expect(call(7, { type: 'claim', seat: 1 })).rejects.toThrow('Platz');
+    await call(0, { type: 'start', mode: 'turns' }); await call(0, { type: 'pause', on: true });
+    const seen = await call(7, { type: 'peek' });
+    expect([seen.me, seen.game, seen.names]).toEqual([-1, null, ['Laura', 'P1', 'P2']]);
+    await expect(call(7, { type: 'claim', seat: 5 })).rejects.toThrow('Platz');
+    const before = structuredClone(store.rooms.get(code)!.game!), v = await call(7, { type: 'claim', seat: 1 }, 9000);
+    expect([v.me, v.game!.halt?.by, v.game!.moved]).toEqual([1, 0, { who: 1, at: 9000 }]);
+    expect(store.rooms.get(code)!.game!.players).toEqual(before.players);
+    await expect(call(1, { type: 'get' })).rejects.toThrow('gehörst nicht');
+    expect((await call(0, { type: 'claim', seat: 2 })).me).toBe(0);
+    await call(2, { type: 'leave' }); expect((await call(8, { type: 'claim', seat: 2 })).game!.left).toEqual([]);
+  });
   it('jede Person hat ein eigenes Tier und kann es vor dem Start ändern', async () => {
     const store = memory();
     const { code } = await handle(store, 'a', { type: 'create', name: 'A', look: 'fox' });

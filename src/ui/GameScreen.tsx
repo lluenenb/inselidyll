@@ -152,6 +152,13 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     if (gone.length) say(`${gone.map((i) => names?.[i]).join(' und ')} hat das Spiel verlassen.${game.over ? '' : ' Der Computer spielt weiter.'}`);
     else if (back.length && names?.[back[0]]) say(`${names[back[0]]} ist wieder da.`);
   }, [left.join()]);
+  // Spielt jemand auf einem anderen Gerät weiter, erfahren es alle.
+  const moved = table?.room.game?.moved, movedBefore = useRef(moved?.at);
+  useEffect(() => {
+    if (!moved || movedBefore.current === moved.at) return;
+    movedBefore.current = moved.at;
+    if (moved.who !== who) say(`${names?.[moved.who]} spielt jetzt auf einem anderen Gerät weiter.`);
+  }, [moved?.at]);
   const live = table?.room.game?.mode === 'turns';
   const clock = table?.room.game?.clock, played = table?.room.game?.played;
   const pause = pausedBy(table?.room.game), paused = !!pause && !base.over;

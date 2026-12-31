@@ -31,7 +31,10 @@ class ServerError extends Error {}
 let client: SupabaseClient | null = null;
 let uid = '';
 export const forgetUser = () => { uid = ''; };
-export async function connect(): Promise<SupabaseClient> {
+let connecting: Promise<SupabaseClient> | null = null;
+/** Gleichzeitige Anfragen teilen sich eine Anmeldung, sonst wäre ein neues Gerät mehrere Personen auf einmal. */
+export const connect = () => (connecting ??= signedIn().finally(() => { connecting = null; }));
+async function signedIn(): Promise<SupabaseClient> {
   client ??= createClient(url!, key!, seat ? { auth: { storageKey: `inselidyll-platz-${seat}` } } : undefined);
   const { data } = await client.auth.getSession();
   let user = data.session?.user;
@@ -84,9 +87,9 @@ export async function quitRoom(type: 'leave' | 'close', code: string): Promise<v
 }
 
 /** Meldet jede Änderung des Raums. Zusätzlich wird regelmäßig nachgefragt, falls die Live-Verbindung abreißt. */
-export function follow(code: string, onView: (v: RoomView) => void, onGone: () => void): () => void {
+export function follow(code: string, onView: (v: RoomView) => void, onGone: (moved: boolean) => void): () => void {
   let stopped = false;
-  const refresh = () => { if (!document.hidden) void send({ type: 'get', code }).then((v) => { if (!stopped) onView(v); }).catch((e: Error) => { if (!stopped && e.message.startsWith('Diesen Raum gibt es nicht')) onGone(); }); };
+  const refresh = () => { if (!document.hidden) void send({ type: 'get', code }).then((v) => { if (!stopped) onView(v); }).catch((e: Error) => { if (!stopped && /^(Diesen Raum gibt es nicht|Du gehörst nicht)/.test(e.message)) onGone(e.message.startsWith('Du')); }); };
   const timer = setInterval(refresh, local ? 700 : 12_000);
   document.addEventListener('visibilitychange', refresh);
   let leave = () => {};
