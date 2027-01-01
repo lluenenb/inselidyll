@@ -58,7 +58,7 @@ export function BotGame({ start, onMenu }: { start: Session; onMenu: () => void 
     adopt: async (card, actions) => { const g = adoptLate(game, 0, card, actions); if (g) put(g); },
     finish: (actions) => move([...actions, { type: 'finish' }]),
     draft: (actions) => { mine.current = actions; save(game); },
-    again: async () => { mine.current = []; plan.current = null; put(newGame(bots.names.length, Math.floor(Math.random() * 2 ** 31), 'turns', game.packs)); },
+    again: async () => { mine.current = []; plan.current = null; put(newGame(bots.names.length, Math.floor(Math.random() * 2 ** 31), 'turns', game.packs, game.only, game.land)); },
     nudge: async () => {}, pause: async () => {}, timeout: async () => {}, quit: async () => {},
   };
   return <GameScreen start={start} table={table} onMenu={onMenu} onNew={onMenu} />;

@@ -17,7 +17,8 @@ import { Settings } from './Settings';
 import { uiScale } from './size';
 import { animalImage } from '../scene/cardArt';
 import { loadAlbum } from './album';
-import { loadPacks, PackPicker } from './packs';
+import { LandPicker, loadLand, loadOnly, loadPacks, PackPicker } from './packs';
+import { setLand } from '../scene/models';
 import { ownLook, Profile } from './Profile';
 import { Points } from './Points';
 import { Rules } from './Rules';
@@ -52,7 +53,7 @@ export function App() {
   const open = (session: Session, tutorial = false) => setScreen({ name: 'game', id: Date.now(), session, tutorial });
   const fresh = () => {
     const choice = loadBotChoice(), n = choice.count + 1;
-    open({ base: newGame(n, Math.floor(Math.random() * 2 ** 31), n > 1 ? 'turns' : 'overlap', loadPacks()), actions: [], bots: n > 1 ? castBots(choice, lastName(), ownLook()) : undefined });
+    open({ base: newGame(n, Math.floor(Math.random() * 2 ** 31), n > 1 ? 'turns' : 'overlap', loadPacks(), loadOnly(), loadLand()), actions: [], bots: n > 1 ? castBots(choice, lastName(), ownLook()) : undefined });
   };
   if (screen.name === 'game' && screen.session.bots) return <BotGame key={screen.id} start={screen.session} onMenu={() => setScreen({ name: 'menu' })} />;
   if (screen.name === 'game') {
@@ -70,6 +71,7 @@ const menuInsets = (nav?: HTMLElement | null) => {
 };
 
 function Menu({ onNew, onResume, onTutorial, onOnline, onProfile }: { onProfile: () => void; onOnline: (code: string) => void; onNew: () => void; onResume: (s: Session) => void; onTutorial: () => void }) {
+  setLand('wiese');
   const [rules, setRules] = useState(false);
   const [points, setPoints] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -103,7 +105,7 @@ function Menu({ onNew, onResume, onTutorial, onOnline, onProfile }: { onProfile:
       <div className="menu-title"><h1>Inselidyll</h1><p>Baue deine Insel und locke Tiere an.</p></div>
       <BoardView cells={cells} time={0.3} insets={insets} spin />
       <nav className={`menu-nav${asking ? " asking" : ""}`} ref={nav}>
-        {asking ? <><BotPicker /><section className="time"><h2>Tiere</h2><p>Die 32 Originale sind immer dabei.</p></section><PackPicker />{saved && <p>Deine laufende Partie geht beim Start verloren.</p>}<button type="button" className="primary" onClick={onNew}>Partie starten</button><button type="button" onClick={() => setAsking(false)}>Zurück</button></>
+        {asking ? <><BotPicker /><LandPicker /><section className="time"><h2>Tiere</h2><p>Zu den 32 Originalen kannst du Pakete dazunehmen.</p></section><PackPicker />{saved && <p>Deine laufende Partie geht beim Start verloren.</p>}<button type="button" className="primary" onClick={onNew}>Partie starten</button><button type="button" onClick={() => setAsking(false)}>Zurück</button></>
         : <>
           {saved && <button type="button" className="primary" onClick={() => onResume(saved)}>Weiterspielen</button>}
           <button type="button" className={saved ? '' : 'primary'} onClick={() => setAsking(true)}>{saved ? 'Neue Partie' : 'Allein oder gegen Computer'}</button>

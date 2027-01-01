@@ -10,3 +10,6 @@ html[data-size=riesig] .pack-animals { grid-template-columns: repeat(3, 1fr); }
 .pack-stones span { grid-column: 1 / -1; }
 .menu:has(.asking) > .round { display: none; }
 html[data-size=riesig] .pack span { hyphens: none; } html[data-size=riesig] .pack-box .pack { grid-template-columns: 34px 1fr auto; padding-inline: 6px 8px; } html[data-size=riesig] .pack-box .pack b { font-size: 14px; } html[data-size=riesig] .pack-stones .stone { width: 27px; height: 25px; }
+.lands > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .lands button { padding: 5px 4px 8px; border: 2.5px solid transparent; border-radius: 20px; display: grid; justify-items: center; gap: 2px; background: #dcecf0; } .lands button.winter { background: #cfe0f0; } .lands button.strand { background: #c5eeee; } .lands button.magie { background: #d9cdf4; } .lands button.selected { border-color: var(--green); box-shadow: inset 0 0 0 2px #fff; }
+.lands img { width: 100%; max-width: 140px; height: auto; aspect-ratio: 300 / 230; } .lands b { font: 600 16px/1.1 var(--display); } .pack.only { grid-template-columns: 1fr auto; } .pack.only span { padding-left: 6px; }
+.pack.only { height: auto !important; min-height: 58px; padding-block: 9px; }

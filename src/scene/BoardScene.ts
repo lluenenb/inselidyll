@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { center, HEXES, NEIGHBORS } from '../engine/board';
-import { buildingScores, type Cell, type Stone } from '../engine/landscape';
+import { buildingScores, type Cell, type Land, type Stone } from '../engine/landscape';
 import { Environment, meadowModel } from './environment';
 import { Neighbour, placeAround, type Archipelago, type Place } from './neighbour';
-import { hitModel, occupiedModel, riverLink, stackHeight, stackModel, stoneModel, tileModel } from './models';
+import { hitModel, land, occupiedModel, riverLink, stackHeight, stackModel, stoneModel, tileModel } from './models';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const outBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
@@ -16,6 +16,8 @@ export interface Insets { top: number; right: number; bottom: number }
 
 const RING = new THREE.TorusGeometry(0.42, 0.022, 6, 36).rotateX(-Math.PI / 2);
 const DISC = new THREE.CircleGeometry(0.42, 36).rotateX(-Math.PI / 2);
+/** Auf Schnee und Sand wären weiße Ränder kaum zu sehen. */
+const MARK: Record<Land, string> = { wiese: '#ffffff', winter: '#2f8fdc', strand: '#149aa5', magie: '#ffffff' };
 const SMOKE = new THREE.SphereGeometry(1, 10, 8);
 
 interface Slot { root: THREE.Group; model: THREE.Group | null; hit: THREE.Mesh; column: THREE.Mesh; ring: THREE.Mesh; figure: THREE.Object3D | null; key: string; stack: Stone[]; animal: string | null; meadow: THREE.Object3D; smoke: THREE.Mesh[] }
@@ -330,8 +332,8 @@ export class BoardScene {
     this.slots.forEach((s, i) => {
       s.ring.visible = on.has(i) || loose.has(i);
       s.ring.children[0].visible = on.has(i);
-      (s.ring.material as THREE.MeshBasicMaterial).color.set(settling ? '#ff7a1a' : on.has(i) ? '#ffffff' : '#ffd766');
-      (s.ring.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.color.set(settling ? '#ff9a3d' : '#ffffff');
+      (s.ring.material as THREE.MeshBasicMaterial).color.set(settling ? '#ff7a1a' : on.has(i) ? MARK[land] : '#ffd766');
+      (s.ring.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.color.set(settling ? '#ff9a3d' : MARK[land]);
       s.ring.scale.setScalar(s.stack.length && s.stack[0] !== 'water' && s.stack[0] !== 'field' ? 1.12 : 1);
       const taken = s.model?.getObjectByName('taken');
       if (taken) taken.visible = !settling;

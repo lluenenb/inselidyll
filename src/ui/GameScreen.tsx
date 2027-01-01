@@ -16,6 +16,7 @@ import { PhotoSheet } from './PhotoSheet';
 import { ScoreSheet } from './ScoreSheet';
 import { TableAnimals } from './TableAnimals';
 import { PlayedTime } from './PlayedTime';
+import { setLand } from '../scene/models';
 import { UndoSheet, VoteCard } from './VoteCard';
 import { VOTE_MS } from '../online/undo';
 import { ClockButton, PauseButton, PauseCard, Ring } from './TurnClock';
@@ -94,6 +95,8 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
   const before = useRef<Action[] | null>(null);
   const dragFrom = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
+  // Vor den Karten und Steinen, damit alles dieselbe Landschaft zeigt.
+  setLand(base.land ?? 'wiese');
   const me = game.players[who];
   const points = useMemo(() => score(me), [me]);
   const coach = tutorial ? STEPS[step] : null;

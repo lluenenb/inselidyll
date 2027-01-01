@@ -1,6 +1,6 @@
 import { HEXES } from './board';
 import { ANIMALS, PACKS, animal, habitats } from './animals';
-import { canPlace, scoreLandscape, stoneCounts, type Cell, type LandscapeScore, type Stone } from './landscape';
+import { canPlace, scoreLandscape, stoneCounts, type Cell, type LandscapeScore, type Stone, type Land } from './landscape';
 
 export interface HeldCard { id: string; placed: number }
 export interface Player { cells: Cell[]; cards: HeldCard[]; hand: Stone[]; building: boolean
@@ -30,6 +30,9 @@ export interface Game {
   skipped: number;
   /** Gewählte Zusatzpakete; in älteren Partien nicht gespeichert. */
   packs?: string[];
+  /** Nur Tiere aus den Paketen. */
+  only?: boolean;
+  land?: Land;
   /** Nur bei `turns`: bisherige Bauschritte der Person, die gerade baut, zum Zuschauen. */
   draft?: Action[];
 }
@@ -73,7 +76,10 @@ function draw(deck: string[], market: string[], avoid: string[] = []): string | 
 
 export const emptyBoard = (): Cell[] => HEXES.map(() => ({ stack: [], animal: null }));
 
-export function newGame(playerCount: number, seed: number, mode: Mode = 'overlap', packs: string[] = []): Game {
+/** So viele Tierkarten sollte es mindestens geben. */
+export const enoughAnimals = (playerCount: number) => playerCount * 6 + MARKET_SIZE;
+
+export function newGame(playerCount: number, seed: number, mode: Mode = 'overlap', packs: string[] = [], only = false, land?: Land): Game {
   if (playerCount < 1 || playerCount > 5) throw new Error('1 bis 5 Personen');
   const random = rng(seed);
   const chosen = PACKS.filter((p) => packs.includes(p.id));
@@ -81,7 +87,10 @@ export function newGame(playerCount: number, seed: number, mode: Mode = 'overlap
   for (const p of chosen) for (const s of Object.keys(p.stones) as Stone[]) counts[s] += p.stones[s]!;
   const bag = shuffle((Object.keys(counts) as Stone[]).flatMap((s) => Array<Stone>(counts[s]).fill(s)), random);
   // Jedes Tier gibt es nur einmal pro Partie, in zufälliger Reihenfolge.
-  const deck = shuffle([...ANIMALS, ...chosen.flatMap((p) => p.animals)].map((a) => a.id), random);
+  const extra = chosen.flatMap((p) => p.animals.map((a) => a.id)), known = ANIMALS.map((a) => a.id);
+  // Ohne die Originale reichen die Tiere nicht immer für alle, dann kommen ein paar zufällige dazu.
+  const mixed = only && extra.length ? [...extra, ...shuffle(known, random).slice(0, Math.max(0, enoughAnimals(playerCount) - extra.length))] : [...known, ...extra];
+  const deck = shuffle(mixed, random);
   const market: string[] = [];
   while (market.length < MARKET_SIZE) market.push(draw(deck, market)!);
   return {
@@ -91,6 +100,7 @@ export function newGame(playerCount: number, seed: number, mode: Mode = 'overlap
     market,
     players: Array.from({ length: playerCount }, () => ({ cells: emptyBoard(), cards: [], hand: [], building: false })),
     taker: 0, round: 1, ending: false, over: false, mode, skipped: 0, packs: chosen.map((p) => p.id),
+    ...(only && extra.length && { only }), ...(land && land !== 'wiese' && { land }),
   };
 }
 

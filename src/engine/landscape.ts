@@ -1,6 +1,9 @@
 import { NEIGHBORS } from './board';
 
 export type Stone = 'wood' | 'leaf' | 'rock' | 'water' | 'field' | 'house';
+/** Aussehen der ganzen Partie. An den Regeln ändert es nichts. */
+export const LANDS = ['wiese', 'winter', 'strand', 'magie'] as const;
+export type Land = (typeof LANDS)[number];
 export type Kind = 'tree' | 'mountain' | 'water' | 'field' | 'building';
 /** `animal` ist die Kartennummer des angesiedelten Tiers; das Feld ist dann gesperrt. */
 export interface Cell { stack: Stone[]; animal: string | null }

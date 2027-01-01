@@ -29,6 +29,13 @@ describe('Online-Raum', () => {
     expect((await call(0, { type: 'start', mode: 'overlap' })).game!.players).toHaveLength(5);
     await expect(handle(store, 'u9', { type: 'get', code })).rejects.toThrow('gehörst nicht');
   });
+  it('Landschaft und „nur neue Tiere“ gelten für alle und bleiben bei der nächsten Partie', async () => {
+    const { call } = await table(2), v = await call(0, { type: 'start', mode: 'turns', packs: ['magie', 'nordpol'], only: true, land: 'winter' });
+    expect([v.game!.land, v.game!.only, v.game!.packs]).toEqual(['winter', true, ['nordpol', 'magie']]);
+    expect((await call(1, { type: 'get' })).game!.land).toBe('winter');
+    const other = await table(2), w = await other.call(0, { type: 'start', mode: 'turns', land: '<b>' });
+    expect([w.game!.land, w.game!.only]).toEqual([undefined, undefined]);
+  });
   it('mit einem neuen Gerät übernimmt man seinen Platz in der laufenden Partie', async () => {
     const { store, code, call } = await table(3);
     await expect(call(7, { type: 'claim', seat: 1 })).rejects.toThrow('Platz');

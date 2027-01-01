@@ -252,6 +252,16 @@ describe('Zusatzpakete', () => {
     expect(new Set(all.map((a) => a.name)).size).toBe(all.length);
     for (const a of all) expect([...a.points].sort((x, y) => x - y)).toEqual(a.points);
   });
+  it('nur neue Tiere: ohne Originale, außer sie reichen nicht für alle', () => {
+    const ids = (g: Game) => [...g.deck, ...g.market], own = new Set(ANIMALS.map((a) => a.id)), old = (g: Game) => ids(g).filter((id) => own.has(id)).length;
+    const packs = PACKS.map((p) => p.id);
+    expect(old(newGame(5, 2, 'turns', packs, true))).toBe(0);
+    expect(old(newGame(2, 2, 'turns', ['heimat', 'magie'], true))).toBe(1);
+    expect(ids(newGame(5, 2, 'turns', ['heimat', 'magie'], true))).toHaveLength(35);
+    expect(old(newGame(2, 2, 'turns', [], true))).toBe(32);
+    expect(newGame(2, 2, 'turns', [], false, 'winter').land).toBe('winter');
+    expect(newGame(2, 2, 'turns', [], false, 'wiese').land).toBeUndefined();
+  });
   it('beide Pakete zusammen bringen 16 Tiere und 24 Steine', () => {
     const g = newGame(2, 5, 'turns', ['thailand', 'heimat']), plain = newGame(2, 5);
     expect(g.deck.length + g.market.length).toBe(48);

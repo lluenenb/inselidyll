@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, type PointerEvent, type ReactNode } from 'react';
-import type { AnimalCard } from '../engine/animals';
+import { FIGURE_OF, type AnimalCard } from '../engine/animals';
 import { bigCardImage, cardImage, habitatImage } from '../scene/cardArt';
 import { Modal } from './Modal';
 
@@ -48,7 +48,7 @@ export function BigCard({ card, placed, onClose }: { card: AnimalCard; placed?: 
 
 interface AnimalProps { card: AnimalCard; placed?: number; selected?: boolean; ready?: boolean; hint?: boolean; dim?: boolean; onClick: () => void }
 /** Trennstellen für lange Namen auf schmalen Bildschirmen. */
-const HYPHENS: Record<string, string> = { hornbill: 'Nashorn\u00advogel', buffalo: 'Wasser\u00adbüffel', betta: 'Kampf\u00adfisch', siamcat: 'Siam\u00adkatze', monitor: 'Binden\u00adwaran', squirrel: 'Eichhörn\u00adchen', bat: 'Fleder\u00admaus', meerkat: 'Erd\u00admännchen', boar: 'Wild\u00adschwein', fennec: 'Wüsten\u00adfuchs', ladybird: 'Marien\u00adkäfer', snowmonkey: 'Schnee\u00adaffe', crocodile: 'Kroko\u00addil', hare: 'Kanin\u00adchen', icewolf: 'Polar\u00adwolf', raccoon: 'Wasch\u00adbär', marmot: 'Murmel\u00adtier', butterfly: 'Schmetter\u00adling', turtle: 'Schild\u00adkröte' };
+const HYPHENS: Record<string, string> = { santa: 'Weihnachts\u00admann', elf: 'Weihnachts\u00adelf', snowman: 'Schnee\u00admann', snowowl: 'Schnee\u00adeule', robin: 'Rot\u00adkehlchen', reindeer: 'Lichter-Rentier', mermaid: 'Meer\u00adjungfrau', golem: 'Stein\u00adgolem', spirit: 'Wald\u00adgeist', dog: 'Hof\u00adhund', hornbill: 'Nashorn\u00advogel', buffalo: 'Wasser\u00adbüffel', betta: 'Kampf\u00adfisch', siamcat: 'Siam\u00adkatze', monitor: 'Binden\u00adwaran', squirrel: 'Eichhörn\u00adchen', bat: 'Fleder\u00admaus', meerkat: 'Erd\u00admännchen', boar: 'Wild\u00adschwein', fennec: 'Wüsten\u00adfuchs', ladybird: 'Marien\u00adkäfer', snowmonkey: 'Schnee\u00adaffe', crocodile: 'Kroko\u00addil', hare: 'Kanin\u00adchen', icewolf: 'Polar\u00adwolf', raccoon: 'Wasch\u00adbär', marmot: 'Murmel\u00adtier', butterfly: 'Schmetter\u00adling', turtle: 'Schild\u00adkröte' };
 
 /** Tier in seinem Lebensraum mit Namen; die genaue Karte öffnet sich beim Antippen. */
 export function AnimalButton({ card, placed, selected, ready, hint, dim, onClick }: AnimalProps) {
@@ -70,7 +70,7 @@ export function AnimalButton({ card, placed, selected, ready, hint, dim, onClick
     <button type="button" className={`animal${selected ? ' selected' : ''}${ready ? ' ready' : ''}${hint ? ' hint' : ''}${dim ? ' dim' : ''}`} data-card={card.id}
       aria-pressed={!!selected} aria-label={`${card.name}${placed === undefined ? '' : `, ${placed} von ${card.points.length} angesiedelt`}${ready ? ', kann einziehen' : ''}`} {...hold}>
       <img src={habitatImage(card.id)} alt="" width="210" height="280" draggable={false} />
-      <span>{HYPHENS[card.id] ?? card.name}</span>
+      <span>{HYPHENS[FIGURE_OF[card.id] ?? card.id] ?? card.name}</span>
       {placed !== undefined && <i>{placed}/{card.points.length}</i>}
     </button>
   );

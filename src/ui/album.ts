@@ -1,7 +1,9 @@
+import { FIGURE_OF } from '../engine/animals';
 import { score, type Game, type Player } from '../engine/game';
+import type { Land } from '../engine/landscape';
 
 /** Eine beendete Partie mit den Inseln aller. Liegt auf diesem Gerät und, mit Profil-Code, auch auf dem Server. */
-export interface Memory { date: number; me: number; names?: string[]; looks: string[]; packs: string[]; /** Gegen den Computer. */ bots?: boolean; players: Pick<Player, 'cells' | 'cards'>[] }
+export interface Memory { date: number; me: number; names?: string[]; looks: string[]; packs: string[]; land?: Land; /** Gegen den Computer. */ bots?: boolean; players: Pick<Player, 'cells' | 'cards'>[] }
 const KEY = 'inselidyll.album.v1', KEEP = 80;
 
 export function loadAlbum(): Memory[] {
@@ -24,7 +26,7 @@ export function mergeAlbums(first: Memory[], second: Memory[]): Memory[] {
 /** Merkt sich die Partie; wer eine schon beendete noch einmal öffnet, bekommt keinen zweiten Eintrag. */
 export function rememberIsland(game: Game, me: number, names: string[] | undefined, looks: string[], bots = false) {
   const players = game.players.map(({ cells, cards }) => ({ cells, cards }));
-  saveAlbum(mergeAlbums(loadAlbum(), [{ date: Date.now(), me, names, looks, packs: game.packs ?? [], players, ...(bots && { bots }) }]));
+  saveAlbum(mergeAlbums(loadAlbum(), [{ date: Date.now(), me, names, looks, packs: game.packs ?? [], ...(game.land && { land: game.land }), players, ...(bots && { bots }) }]));
 }
 
 /** Die Spieler einer gemerkten Partie so, wie das Spiel sie kennt. */
@@ -42,7 +44,7 @@ export function albumStats(album: Memory[]) {
     record = Math.max(record, totals[m.me]);
     // Siege zählen nur gegen Menschen.
     if (totals.length > 1 && !m.bots) { shared++; if (placeOf(totals, m.me) === 1) wins++; }
-    for (const c of m.players[m.me].cards) if (c.placed) lodgers.set(c.id, (lodgers.get(c.id) ?? 0) + c.placed);
+    for (const c of m.players[m.me].cards) if (c.placed) { const id = FIGURE_OF[c.id] ?? c.id; lodgers.set(id, (lodgers.get(id) ?? 0) + c.placed); }
   }
   return { games: album.length, shared, wins, record, lodgers: [...lodgers].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n) };
 }

@@ -3,6 +3,7 @@ import { askVote, dropVote, remember, tally, VOTE_MS } from './undo';
 import { adoptLate, apply, canTake, newGame, type Action, type Game } from '../engine/game';
 import { botFinish, botTurn, randomTurn } from '../engine/bot';
 import { ABANDONED_MS, newClock, OTHERS_WAIT_MS, pauseClock, refillClock, resumeClock, runClock, validSeconds } from './clock';
+import { LANDS } from '../engine/landscape';
 import { pausedBy, cleanCode, hostOf, CODE_LENGTH, CODE_LETTERS, freeLook, looksOf, LOOKS, MAX_PLAYERS, NUDGE_MS, type OnlineGame, type Request, type RoomView, type Status } from './protocol';
 
 export interface Room { code: string; version: number; status: Status; names: string[]; looks: string[]; members: string[]; game: OnlineGame | null; changed: number }
@@ -90,9 +91,9 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
     if (left.length) r = { ...r, names: r.names.filter(stay), looks: looksOf(r).filter(stay), members: r.members.filter(stay) };
     if (r.members.length < 2) fail('Es braucht mindestens zwei Personen.');
     const mode = req.type === 'start' ? req.mode : r.game?.mode;
-    const packs = req.type === 'start' ? req.packs : r.game?.packs;
+    const { packs, only, land } = req.type === 'start' ? req : r.game ?? {};
     const seconds = validSeconds(req.type === 'start' ? req.seconds : r.game?.clock?.seconds);
-    const fresh: OnlineGame = newGame(r.members.length, randomInt(2 ** 31), mode === 'overlap' ? 'overlap' : 'turns', Array.isArray(packs) ? packs : []);
+    const fresh: OnlineGame = newGame(r.members.length, randomInt(2 ** 31), mode === 'overlap' ? 'overlap' : 'turns', Array.isArray(packs) ? packs : [], only === true, LANDS.find((l) => l === land));
     if (req.type === 'start' ? req.played === true : r.game?.played) fresh.played = newPlayed(r.members.length);
     if (seconds) fresh.clock = newClock(fresh, seconds, now);
     return { ...r, status: 'playing', game: fresh };

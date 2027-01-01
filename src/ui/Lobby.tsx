@@ -5,7 +5,8 @@ import { animal } from '../engine/animals';
 import { cleanCode, CODE_LENGTH, looksOf, LOOKS, MAX_PLAYERS, type Request, type RoomView } from '../online/protocol';
 import { animalImage } from '../scene/cardArt';
 import { GameScreen } from './GameScreen';
-import { loadPacks, PackPicker } from './packs';
+import { LandPicker, loadLand, loadOnly, loadPacks, PackPicker } from './packs';
+import { setLand as showLand } from '../scene/models';
 import { loadSeconds, TimePicker } from './TimePicker';
 import { loadPlayed, PlayedPicker } from './PlayedTime';
 import { BackIcon } from './icons';
@@ -37,6 +38,8 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
   const [copied, setCopied] = useState(false);
   const [mode, setMode] = useState<Mode>('turns');
   const [packs, setPacks] = useState(loadPacks);
+  const [only, setOnly] = useState(loadOnly);
+  const [land, setLand] = useState(loadLand);
   const [seconds, setSeconds] = useState<number | null>(loadSeconds);
   const [played, setPlayed] = useState(loadPlayed);
   const version = useRef(0);
@@ -120,6 +123,7 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
     return <GameScreen start={{ base: room.game, actions: room.game.players[room.me].building ? room.game.draft ?? [] : [] }} table={table} onMenu={leave} onNew={leave} />;
   }
 
+  showLand('wiese');
   const share = async () => {
     const url = inviteLink(room!.code);
     try {
@@ -146,8 +150,9 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
           {room.me === 0 && <div className="modes" role="radiogroup" aria-label="Spielweise">{MODES.map((m) => <button type="button" key={m.id} role="radio" aria-checked={mode === m.id} className={mode === m.id ? 'selected' : ''} onClick={() => setMode(m.id)}><b>{m.name}</b><span>{m.text}</span></button>)}</div>}
           {room.me === 0 && <TimePicker onChange={setSeconds} />}
           {room.me === 0 && <PlayedPicker onChange={setPlayed} />}
-          {room.me === 0 && <PackPicker onChange={setPacks} />}
-          {room.me === 0 ? <button type="button" className="primary" disabled={busy || room.names.length < 2} onClick={() => void attempt({ type: 'start', code: room.code, mode, packs, seconds, played })}>
+          {room.me === 0 && <LandPicker onChange={setLand} />}
+          {room.me === 0 && <PackPicker onChange={(p, o) => { setPacks(p); setOnly(o); }} />}
+          {room.me === 0 ? <button type="button" className="primary" disabled={busy || room.names.length < 2} onClick={() => void attempt({ type: 'start', code: room.code, mode, packs, only, land, seconds, played })}>
             {room.names.length < 2 ? 'Warte auf Mitspielende …' : `Mit ${room.names.length} Personen starten`}</button>
             : <p className="calm">{room.names[0]} startet die Partie.</p>}
           <button type="button" disabled={busy} onClick={() => setLeaving(true)}>Raum verlassen</button>

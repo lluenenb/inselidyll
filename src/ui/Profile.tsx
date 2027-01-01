@@ -6,6 +6,7 @@ import { lastLook, lastName, rememberLook, rememberName } from '../online/client
 import { LOOKS } from '../online/protocol';
 import { animalImage } from '../scene/cardArt';
 import type { Insets } from '../scene/BoardScene';
+import { setLand } from '../scene/models';
 import { islandThumb } from '../scene/thumbs';
 import { hasWebGL } from '../scene/webgl';
 import { Account } from './Account';
@@ -22,7 +23,7 @@ import { loadBest } from './storage';
 export const ownLook = () => (LOOKS.includes(lastLook()) ? lastLook() : LOOKS[0]);
 const day = (m: Memory) => new Date(m.date).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
 const placing = (totals: number[], i: number) => (placeOf(totals, i) === 1 ? (totals.filter((n) => n === totals[i]).length > 1 ? 'Geteilter Sieg' : 'Gewonnen') : `Platz ${placeOf(totals, i)} von ${totals.length}`);
-const ALL = ANIMALS.length + PACKS.reduce((n, p) => n + p.animals.length, 0);
+const CURRENT = new Set([...ANIMALS, ...PACKS.flatMap((p) => p.animals)].map((a) => a.name)), ALL = CURRENT.size;
 
 /** Name, Tier, Zahlen und alle fertigen Inseln dieses Geräts. */
 export function Profile({ onMenu }: { onMenu: () => void }) {
@@ -42,8 +43,9 @@ export function Profile({ onMenu }: { onMenu: () => void }) {
   }, []);
   const list = useRef<HTMLElement>(null), scrolled = useRef(0);
   useLayoutEffect(() => { if (open === null && list.current) list.current.scrollTop = scrolled.current; }, [open]);
+  if (open === null) setLand('wiese');
   if (open !== null) return <Visit album={album} start={open} onClose={() => setOpen(null)} />;
-  const record = Math.max(stats.record, loadBest()), kinds = stats.lodgers.length;
+  const record = Math.max(stats.record, loadBest()), kinds = stats.lodgers.filter(({ id }) => CURRENT.has(animal(id).name)).length;
   return (
     <main className="lobby profile" ref={list} onScroll={(e) => { scrolled.current = e.currentTarget.scrollTop; }}>
       <div className="lobby-box">
@@ -79,7 +81,7 @@ function Island({ memory, onOpen }: { memory: Memory; onOpen: () => void }) {
   useEffect(() => {
     if (!hasWebGL) return;
     let gone = false;
-    const o = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; o.disconnect(); islandThumb(memory.players[me].cells).then((u) => { if (!gone) setUrl(u); }, () => {}); }, { root: box.current!.closest('.profile'), rootMargin: '300px' });
+    const o = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; o.disconnect(); islandThumb(memory.players[me].cells, memory.land).then((u) => { if (!gone) setUrl(u); }, () => {}); }, { root: box.current!.closest('.profile'), rootMargin: '300px' });
     o.observe(box.current!);
     return () => { gone = true; o.disconnect(); };
   }, []);
@@ -94,6 +96,7 @@ function Island({ memory, onOpen }: { memory: Memory; onOpen: () => void }) {
 /** Eine fertige Partie in Ruhe ansehen und durch die Sammlung blättern. */
 function Visit({ album, start, onClose }: { album: Memory[]; start: number; onClose: () => void }) {
   const [at, setAt] = useState(start), memory = album[at];
+  setLand(memory.land ?? 'wiese');
   const [who, setWho] = useState(memory.me);
   const [sheet, setSheet] = useState<'points' | 'photo' | null>(null);
   const [insets, setInsets] = useState<Insets>({ top: 80, right: 0, bottom: 200 });

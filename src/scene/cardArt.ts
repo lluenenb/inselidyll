@@ -2,9 +2,9 @@ import { hasWebGL } from './webgl';
 import * as THREE from 'three';
 import { animal, type AnimalCard, type PatternCell } from '../engine/animals';
 import { center } from '../engine/board';
-import type { Kind, Stone } from '../engine/landscape';
+import type { Kind, Land, Stone } from '../engine/landscape';
 import { figure } from './figures';
-import { addLights, lampGlow, occupiedModel, setLampGlow, stackModel, stoneModel, tileModel } from './models';
+import { addLights, lampGlow, land, setLand, occupiedModel, setLampGlow, stackModel, stoneModel, tileModel } from './models';
 
 const VIEW = new THREE.Vector3(0.1, 0.8, 1).normalize();
 
@@ -96,9 +96,9 @@ function picture(key: string, model: () => THREE.Object3D, w: number, h: number,
 
 const houseIcon = () => { const m = stoneModel('house', 1, true); m.rotation.y = 0.5; return m; };
 const STEEP = new THREE.Vector3(0.12, 1, 1).normalize();
-export const cardImage = (id: string) => picture(`karte-${id}`, () => habitat(animal(id)), 480, 320);
-export const bigCardImage = (id: string) => picture(`gross-${id}`, () => habitat(animal(id)), 900, 640);
-export const habitatImage = (id: string) => picture(`raum-${id}`, () => portrait(animal(id)), 210, 280, STEEP);
+export const cardImage = (id: string) => picture(`${land}-karte-${id}`, () => habitat(animal(id)), 480, 320);
+export const bigCardImage = (id: string) => picture(`${land}-gross-${id}`, () => habitat(animal(id)), 900, 640);
+export const habitatImage = (id: string) => picture(`${land}-raum-${id}`, () => portrait(animal(id)), 210, 280, STEEP);
 export const animalImage = (id: string) => picture(`tier-${id}`, () => figure(id), 168, 168);
 type Spot = [q: number, r: number, ...stack: Stone[]];
 /** Kleine Landschaften für die Punkte-Übersicht. Bäume und Berge stehen als Dreierreihe nebeneinander. */
@@ -109,7 +109,7 @@ const SCENES: Record<Kind, { spots: Spot[]; apart?: number; size: [number, numbe
   field: { spots: [[0, 0, 'field'], [1, 0, 'field']], size: [420, 210] },
   building: { spots: [[0, 0, 'rock', 'house'], [1, 0, 'field'], [-1, 0, 'water'], [0, 1, 'leaf']], size: [420, 210] },
 };
-export const landImage = (kind: Kind) => picture(`land-${kind}`, () => {
+export const landImage = (kind: Kind) => picture(`${land}-land-${kind}`, () => {
   const { spots, apart = 1 } = SCENES[kind], land = new THREE.Group();
   spots.forEach(([q, r, ...stack], i) => {
     const { x, z } = center({ q, r }), cell = new THREE.Group();
@@ -121,4 +121,21 @@ export const landImage = (kind: Kind) => picture(`land-${kind}`, () => {
 }, ...SCENES[kind].size);
 /** Größeres Bild für die Siegerehrung. */
 export const heroImage = (id: string) => picture(`held-${id}`, () => figure(id), 340, 340);
-export const stoneImage = (s: Stone) => picture(`stein-${s}`, () => s === 'house' ? houseIcon() : stackModel([s], 0.5), 160, 144);
+export const stoneImage = (s: Stone) => picture(`${land}-stein-${s}`, () => s === 'house' ? houseIcon() : stackModel([s], 0.5), 160, 144);
+/** Kleines Bild zur Auswahl einer Landschaft. */
+export function landscapeImage(to: Land) {
+  const now = land;
+  setLand(to);
+  try {
+    return picture(`landschaft-${to}`, () => {
+      const g = new THREE.Group();
+      ([[0, -1, 'wood', 'wood', 'leaf'], [1, -1, 'rock', 'rock'], [-1, 0, 'field'], [0, 0, 'water'], [1, 0, 'leaf'], [-1, 1, 'wood', 'house'], [0, 1]] as Spot[]).forEach(([q, r, ...stack], i) => {
+        const { x, z } = center({ q, r }), cell = new THREE.Group();
+        cell.position.set(x, 0, z);
+        cell.add(tileModel(i), stackModel(stack, 0.5 + i));
+        g.add(cell);
+      });
+      return g;
+    }, 300, 230);
+  } finally { setLand(now); }
+}

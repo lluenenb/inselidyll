@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "build:single": "tsc --noEmit && vite build --mode single",
-    "build:function": "esbuild src/online/edge.ts --bundle --minify --charset=utf8 --format=esm --external:npm:* --outfile=supabase/functions/game/index.js",
+    "build:function": "node tools/build-function.mjs",
     "dev:server": "esbuild tools/dev-server.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/dev-server.mjs && node node_modules/.cache/dev-server.mjs"
   },
   "dependencies": {
