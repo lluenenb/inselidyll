@@ -7,8 +7,9 @@ export interface Bots { names: string[]; looks: string[]; level: Level }
 export interface BotChoice { count: number; level: Level }
 export const LEVELS: { id: Level; name: string; text: string }[] = [
   { id: 'easy', name: 'Leicht', text: 'Übersehen viel und nehmen selten ein Tier.' },
-  { id: 'medium', name: 'Mittel', text: 'Übersehen manches.' },
-  { id: 'hard', name: 'Schwer', text: 'Prüfen jede Möglichkeit für ihren Zug.' },
+  { id: 'medium', name: 'Mittel', text: 'Nehmen, was sofort am meisten bringt.' },
+  { id: 'hard', name: 'Schwer', text: 'Bereiten Lebensräume über mehrere Züge vor.' },
+  { id: 'master', name: 'Meister', text: 'Denken ihre besten Züge mehrere Runden voraus.' },
 ];
 
 /** Stellt den Tisch zusammen; niemand hat dasselbe Tier wie du. */

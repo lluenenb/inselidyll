@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { botFinish } from '../engine/bot';
 import { adoptLate, apply, canTake, newGame, type Action, type Game } from '../engine/game';
-import { levelTurn } from '../engine/levels';
+import { askBot } from './askBot';
 import { GameScreen } from './GameScreen';
 import { saveSession, type Session } from './storage';
 import type { Table } from './tableView';
@@ -21,39 +20,48 @@ export function BotGame({ start, onMenu }: { start: Session; onMenu: () => void 
   const plan = useRef<Action[] | null>(null);
   const save = (base: Game) => saveSession(base.over ? null : { base, actions: mine.current, bots });
   const put = (g: Game) => { setShown([]); setGame(g); save(g); };
-  const think = (g: Game, who: number) => (g.players[who].building ? botFinish(g, who) : levelTurn(g, who, bots.level, Math.random));
+  const [skipping, setSkipping] = useState(false);
+  const gone = useRef(false);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
 
   // Ein Schritt nach dem anderen, damit man zusehen kann.
   const who = botDue(game);
   useEffect(() => {
-    if (who < 0) return;
-    const p = game.players[who];
-    const t = setTimeout(() => {
-      const next = plan.current ??= think(game, who);
+    if (who < 0 || skipping) return;
+    let live = true;
+    const p = game.players[who], planned = plan.current;
+    const wait = new Promise<void>((done) => setTimeout(done, !p.building ? THINK : planned?.[shown.length]?.type === 'finish' ? REST : STEP));
+    void Promise.all([planned ?? askBot(game, who, bots.level), wait]).then(([next]) => {
+      if (!live) return;
       if (!p.building) { plan.current = next.slice(1); put(play(game, who, next.slice(0, 1))); return; }
+      plan.current = next;
       const a = next[shown.length];
       if (a.type !== 'finish') setShown([...shown, a]);
       else { plan.current = null; put(play(game, who, next)); }
-    }, !p.building ? THINK : plan.current && plan.current[shown.length]?.type === 'finish' ? REST : STEP);
-    return () => clearTimeout(t);
-  }, [game, shown, who]);
+    });
+    return () => { live = false; };
+  }, [game, shown, who, skipping]);
 
   /** Alle Computerzüge auf einmal, bis man selbst wieder dran ist. */
-  const skip = () => {
-    let g = game, due = who;
+  const skip = async () => {
+    setSkipping(true);
+    let g = game, due = who, ready = plan.current;
+    plan.current = null;
     while (due >= 0) {
-      const rest = due === who && plan.current ? plan.current : think(g, due);
-      g = play(g, due, rest);
+      const next = ready ?? await askBot(g, due, bots.level);
+      if (gone.current) return;
+      ready = null;
+      g = play(g, due, next);
       due = botDue(g);
     }
-    plan.current = null;
     put(g);
+    setSkipping(false);
   };
 
   const room = useMemo(() => ({ code: '', version: 0, status: game.over ? 'over' as const : 'playing' as const, names: bots.names, looks: bots.looks, me: 0, changed: Date.now(), game: { ...game, draft: shown.length ? shown : undefined } }), [game, shown, bots]);
   const move = async (actions: Action[]) => { mine.current = []; put(play(game, 0, actions)); };
   const table: Table = {
-    room, bots: true, skip: who >= 0 ? skip : undefined,
+    room, bots: true, skip: who >= 0 && !skipping ? () => void skip() : undefined,
     take: (display, card) => move([{ type: 'take', display, card }]),
     adopt: async (card, actions) => { const g = adoptLate(game, 0, card, actions); if (g) put(g); },
     finish: (actions) => move([...actions, { type: 'finish' }]),

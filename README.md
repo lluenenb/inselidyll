@@ -5,7 +5,7 @@ React, TypeScript, Three.js, Vite.
 
 ## Stand
 
-Solo-Version mit Tutorial und Online-Räume für 2 bis 5 Personen mit Einladungslink, nacheinander mit Zuschauen oder nebeneinander. 32 Tierarten, Tagesverlauf, gespeicherter Spielstand.
+Solo mit Tutorial, gegen 1 bis 4 Computergegner in vier Stufen und Online-Räume für 2 bis 5 Personen mit Einladungslink, nacheinander mit Zuschauen oder nebeneinander. 32 Tierarten, fünf Zusatzpakete, vier Landschaften, Profil mit Inselsammlung.
 "Zusammen spielen" erscheint nur, wenn beim Bauen die Supabase-Adresse gesetzt ist.
 
 ## Starten
@@ -37,7 +37,7 @@ VITE_LOCAL_SERVER=http://localhost:8790 npm run dev
 
 ## Aufbau
 
-- `src/engine`: Regeln, Wertung, Tiererkennung und Bot, ohne Oberfläche; der Zustand ist reines JSON
+- `src/engine`: Regeln, Wertung, Tiererkennung und Computergegner, ohne Oberfläche; der Zustand ist reines JSON
 - `src/online`: Räume, serverseitige Regelprüfung und Verbindung zu Supabase
 - `src/scene`: 3D-Modelle und Szene
 - `src/ui`: Oberfläche, Tierzeichnungen, Tutorial
