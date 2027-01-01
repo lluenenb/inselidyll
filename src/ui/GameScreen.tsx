@@ -257,7 +257,8 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     if (settled > old.settled) playSettle(); else if (placed > old.placed) playPlace(0.4);
   }, [watching, placed, settled]);
 
-  const free = freeCells(shown);
+  // Die vollste Insel bestimmt die Tageszeit, für alle gleich: So sieht jede Person, wie nah das Ende ist.
+  const free = Math.min(...game.players.map(freeCells));
   const time = game.over ? 1 : 1 - Math.max(0, free - END_AT_FREE_CELLS) / (shown.cells.length - END_AT_FREE_CELLS);
   useEffect(() => setEvening(time), [time]);
 

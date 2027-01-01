@@ -15,7 +15,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
         <li>Setze alle drei Steine. Tiere dürfen in fertige Lebensräume einziehen, auch mehrere pro Zug.</li>
         <li>Bis du den Zug beendest, kannst du neue Steine antippen oder ziehen, um sie zu verschieben. Auch ein Tier zieht beim Antippen wieder aus. Die Insel drehst du beim Bauen über das Meer oder mit zwei Fingern. Das Nehmen selbst ist endgültig.</li>
       </ol>
-      <p>Die Partie endet, wenn höchstens zwei Felder frei bleiben oder der Beutel leer ist. Zu mehreren wird die Runde noch zu Ende gespielt. Die letzte Runde sagt das Spiel automatisch an.</p>
+      <p>Die Partie endet, wenn höchstens zwei Felder frei bleiben oder der Beutel leer ist. Zu mehreren wird die Runde noch zu Ende gespielt. Die letzte Runde sagt das Spiel automatisch an. Auch der Himmel verrät es: Je weniger Felder auf der vollsten Insel frei sind, desto später wird der Tag, für alle gleich.</p>
       <h3>Zu mehreren</h3>
       <p><strong>Nacheinander:</strong> Erst wenn jemand fertig gebaut hat, ist die nächste Person dran. Alle anderen sehen live zu. Nimmt eine ganze Runde lang niemand ein Tier, kommen fünf neue Tiere in die Mitte. Vertippt? Du kannst die anderen bitten, deinen Zug zurücknehmen zu dürfen, bis die nächste Person fertig ist. Die Mehrheit entscheidet.</p>
       <p><strong>Nebeneinander:</strong> Du baust in Ruhe, während die nächste Person schon Steine nimmt.</p>
