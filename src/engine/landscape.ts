@@ -76,6 +76,11 @@ export function longestRiver(cells: Cell[]): number {
 
 export type LandscapeScore = Record<Kind, number>;
 
+/** Verschiedene Steinarten rings um ein Feld. Es zählt der oberste Stein, also auch ein kahler Stamm oder ein einzelner roter Stein. */
+const surroundings = (cells: Cell[], i: number) => new Set(NEIGHBORS[i].map((n) => cells[n].stack.at(-1)).filter(Boolean)).size;
+/** Bringt das Gebäude auf diesem Feld schon Punkte? */
+export const buildingScores = (cells: Cell[], i: number) => landscape(cells[i])?.kind === 'building' && buildingPoints(surroundings(cells, i)) > 0;
+
 export function scoreLandscape(cells: Cell[]): LandscapeScore {
   const land = cells.map(landscape);
   const score: LandscapeScore = { tree: 0, mountain: 0, water: riverPoints(longestRiver(cells)), field: 0, building: 0 };
@@ -84,11 +89,7 @@ export function scoreLandscape(cells: Cell[]): LandscapeScore {
     if (l?.kind === 'mountain' && NEIGHBORS[i].some((n) => land[n]?.kind === 'mountain')) {
       score.mountain += MOUNTAIN_POINTS[l.height];
     }
-    if (l?.kind === 'building') {
-      // Es zählt der oberste Stein, also auch ein kahler Stamm oder ein einzelner roter Stein.
-      const tops = new Set(NEIGHBORS[i].map((n) => cells[n].stack.at(-1)).filter(Boolean));
-      score.building += buildingPoints(tops.size);
-    }
+    if (l?.kind === 'building') score.building += buildingPoints(surroundings(cells, i));
   });
   for (const g of groups(cells, 'field')) score.field += fieldPoints(g.length);
   return score;

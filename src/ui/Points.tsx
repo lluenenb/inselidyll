@@ -17,7 +17,7 @@ export const PointsGrid = () => (
       <table><tbody><tr><th scope="row">Felder</th>{[2, 3, 4, 5, 6].map((n) => <td key={n}>{n}</td>)}<td>je +1</td></tr>
         <tr><th scope="row">Punkte</th>{[2, 3, 4, 5, 6].map((n) => <td key={n}><b>{riverPoints(n)}</b></td>)}<td><b>+4</b></td></tr></tbody></table></Tile>
     <Tile kind="field" name="Blumen" note="Je Gruppe ab 2 Feldern, egal wie groß."><div className="heights"><b>5</b></div></Tile>
-    <Tile kind="building" name="Gebäude" note="Ab 3 verschiedenen Steinarten ringsum."><div className="heights"><b>5</b></div></Tile>
+    <Tile kind="building" name="Gebäude" note="Ab 3 verschiedenen Steinarten ringsum. Dann raucht der Schornstein."><div className="heights"><b>5</b></div></Tile>
     <section className="pt full life"><img src={animalImage('squirrel')} alt="" /><div><h4>Tiere</h4><p>Mit jedem Einzug zählt die nächsthöhere Zahl auf der Karte.</p></div></section>
   </div>
 );

@@ -3,7 +3,7 @@ import { cellAt, HEXES, NEIGHBORS } from './board';
 import { ANIMALS, animal, habitats } from './animals';
 import { botFinish, botTurn } from './bot';
 import { adoptLate, apply, canTake, emptyBoard, freeCells, newGame, score, type Action, type Game } from './game';
-import { canPlace, longestRiver, riverPoints, scoreLandscape, stoneCounts, type Cell, type Stone } from './landscape';
+import { canPlace, longestRiver, riverPoints, scoreLandscape, stoneCounts, type Cell, type Stone, buildingScores } from './landscape';
 
 const board = (stacks: [q: number, r: number, ...s: Stone[]][]): Cell[] => {
   const b = emptyBoard();
@@ -224,4 +224,15 @@ describe('Ganze Partien', () => {
       g.players.forEach((p) => expect(score(p).total).toBeGreaterThan(0));
     }
   }, 120000);
+});
+
+describe('Rauchender Schornstein', () => {
+  it('genau dann, wenn das Gebäude Punkte bringt, auch mit Tier darauf', () => {
+    const cells = emptyBoard(), at = NEIGHBORS.findIndex((n) => n.length === 6), [a, b, c] = NEIGHBORS[at];
+    cells[a].stack = ['water']; cells[b].stack = ['field'];
+    cells[c].stack = ['wood']; expect(buildingScores(cells, at)).toBe(false);
+    cells[at].stack = ['house']; expect(buildingScores(cells, at)).toBe(false);
+    cells[at].stack = ['wood', 'house']; cells[at].animal = 'duck'; expect(buildingScores(cells, at)).toBe(true);
+    cells[c].stack = ['field']; expect(buildingScores(cells, at)).toBe(false);
+  });
 });

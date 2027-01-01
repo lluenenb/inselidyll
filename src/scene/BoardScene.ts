@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { center, HEXES, NEIGHBORS } from '../engine/board';
-import type { Cell, Stone } from '../engine/landscape';
+import { buildingScores, type Cell, type Stone } from '../engine/landscape';
 import { Environment, meadowModel } from './environment';
 import { Neighbour, placeAround, type Archipelago, type Place } from './neighbour';
 import { hitModel, occupiedModel, riverLink, stackHeight, stackModel, stoneModel, tileModel } from './models';
@@ -263,18 +263,22 @@ export class BoardScene {
       slot.root.add(slot.model);
       slot.meadow.visible = !cell.stack.length;
       slot.smoke = [];
-      if (cell.stack.length === 2 && cell.stack[1] === 'house' && !cell.animal) {
-        for (let k = 0; k < 3; k++) {
-          const puff = new THREE.Mesh(SMOKE, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }));
-          puff.userData.base = [Math.cos(turn) * 0.14 - Math.sin(turn) * 0.1, h + 0.02, -Math.sin(turn) * 0.14 - Math.cos(turn) * 0.1];
-          slot.model.add(puff);
-          slot.smoke.push(puff);
-        }
-        this.drift(slot, 0);
-      }
       slot.column.scale.y = h + 0.02;
       slot.ring.position.y = this.ringHeight(cell.stack);
       Object.assign(slot, { key, stack: cell.stack, animal: cell.animal });
+    });
+    // Der Schornstein raucht erst, wenn das Haus Punkte bringt. Das hängt auch von den Nachbarfeldern ab.
+    if (changed) this.slots.forEach((slot, i) => {
+      const lit = buildingScores(cells, i);
+      if (lit === slot.smoke.length > 0) return;
+      for (const puff of slot.smoke) { puff.removeFromParent(); (puff.material as THREE.Material).dispose(); }
+      slot.smoke = lit ? [0, 1, 2].map(() => new THREE.Mesh(SMOKE, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }))) : [];
+      const turn = (i * 2.4) % 6.28;
+      for (const puff of slot.smoke) {
+        puff.userData.base = [Math.cos(turn) * 0.14 - Math.sin(turn) * 0.1, stackHeight(slot.stack) + 0.02, -Math.sin(turn) * 0.14 - Math.cos(turn) * 0.1];
+        slot.model!.add(puff);
+      }
+      if (lit) this.drift(slot, 0);
     });
     if (changed) this.linkRivers(cells, animate);
     this.wake();
@@ -315,8 +319,8 @@ export class BoardScene {
     slot.smoke.forEach((p, k) => {
       const t = (time * 0.22 + k / 3) % 1, [x, y, z] = p.userData.base as number[];
       p.position.set(x + t * 0.16, y + t * 0.55, z);
-      p.scale.setScalar(0.045 + t * 0.075);
-      (p.material as THREE.MeshBasicMaterial).opacity = Math.sin(t * Math.PI) * 0.75;
+      p.scale.setScalar(0.055 + t * 0.1);
+      (p.material as THREE.MeshBasicMaterial).opacity = Math.sin(t * Math.PI) * 0.92;
     });
   }
 
