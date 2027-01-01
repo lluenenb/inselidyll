@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cellAt, HEXES, NEIGHBORS } from './board';
-import { ANIMALS, animal, habitats } from './animals';
+import { cellAt, HEXES, NEIGHBORS, orientations } from './board';
+import { ANIMALS, animal, habitats, PACKS } from './animals';
 import { botFinish, botTurn } from './bot';
 import { adoptLate, apply, canTake, emptyBoard, freeCells, newGame, score, type Action, type Game } from './game';
 import { canPlace, longestRiver, riverPoints, scoreLandscape, stoneCounts, type Cell, type Stone, buildingScores } from './landscape';
@@ -234,5 +234,27 @@ describe('Rauchender Schornstein', () => {
     cells[at].stack = ['house']; expect(buildingScores(cells, at)).toBe(false);
     cells[at].stack = ['wood', 'house']; cells[at].animal = 'duck'; expect(buildingScores(cells, at)).toBe(true);
     cells[c].stack = ['field']; expect(buildingScores(cells, at)).toBe(false);
+  });
+});
+
+describe('Zusatzpakete', () => {
+  const all = [...ANIMALS, ...PACKS.flatMap((p) => p.animals)];
+  const shape = (o: { q: number; r: number }[], a: (typeof all)[number]) => o.map((c, i) => `${c.q},${c.r},${a.pattern[i].kind}${a.pattern[i].height ?? ''}`).sort().join('|');
+  it('kein Lebensraum reicht für mehrere Tiere derselben Karte auf denselben Steinen', () => {
+    for (const a of all) {
+      const ways = orientations(a.pattern) as { q: number; r: number }[][], home = ways[0], same = shape(home, a);
+      expect(home.filter((c) => ways.some((w) => shape(w.map((x) => ({ q: x.q + c.q, r: x.r + c.r })), a) === same)), a.name).toHaveLength(1);
+    }
+  });
+  it('jede Karte hat ein eigenes Muster, einen eigenen Namen und steigende Punkte', () => {
+    const key = (a: (typeof all)[number]) => (orientations(a.pattern) as { q: number; r: number }[][]).map((w) => { const q = Math.min(...w.map((c) => c.q)), r = Math.min(...w.map((c) => c.r)); return shape(w.map((c) => ({ q: c.q - q, r: c.r - r })), a); }).sort()[0];
+    expect(new Set(all.map(key)).size).toBe(all.length);
+    expect(new Set(all.map((a) => a.name)).size).toBe(all.length);
+    for (const a of all) expect([...a.points].sort((x, y) => x - y)).toEqual(a.points);
+  });
+  it('beide Pakete zusammen bringen 16 Tiere und 24 Steine', () => {
+    const g = newGame(2, 5, 'turns', ['thailand', 'heimat']), plain = newGame(2, 5);
+    expect(g.deck.length + g.market.length).toBe(48);
+    expect(g.bag.length - plain.bag.length).toBe(24);
   });
 });

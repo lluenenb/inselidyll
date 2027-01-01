@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FIGURE_OF } from '../engine/animals';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
@@ -971,6 +972,7 @@ const FIGURES: Record<string, (s: Sculpt) => void> = {
 
 const material = new THREE.MeshLambertMaterial({ vertexColors: true });
 const cache = new Map<string, THREE.BufferGeometry>();
+for (const [id, as] of Object.entries(FIGURE_OF)) FIGURES[id] = FIGURES[as];
 export const FIGURE_IDS = Object.keys(FIGURES);
 
 export function figure(id: string): THREE.Mesh {
