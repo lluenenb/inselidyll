@@ -84,7 +84,7 @@ const FARM: AnimalCard[] = [
   { id: 'dog', name: 'Hofhund', habitat: 'Gebäude neben **Baum 1**', pattern: [at(0, 0, 'building'), at(1, 0, 'tree', 1)], points: [3, 6, 10, 15] },
 ];
 const NORTH: AnimalCard[] = [
-  { id: 'reindeer', name: 'Lichter-Rentier', habitat: 'Blumen mit **Baum 2** und Gebäude, alle drei berühren sich', pattern: [at(0, 0, 'field'), at(1, 0, 'tree', 2), at(0, 1, 'building')], points: [5, 11, 18] },
+  { id: 'reindeer', name: 'Rentier', habitat: 'Blumen mit **Baum 2** und Gebäude, alle drei berühren sich', pattern: [at(0, 0, 'field'), at(1, 0, 'tree', 2), at(0, 1, 'building')], points: [5, 11, 18] },
   { id: 'polarbear', name: 'Eisbär', habitat: '**Berg 2** am Ende einer Reihe, daneben Wasser, dann Wasser', pattern: [at(0, 0, 'mountain', 2), at(1, 0, 'water'), at(2, 0, 'water')], points: [5, 10, 16] },
   { id: 'walrus', name: 'Walross', habitat: 'Wasser neben **Berg 2**', pattern: [at(0, 0, 'water'), at(1, 0, 'mountain', 2)], points: [3, 6, 10, 15] },
   { id: 'seal', name: 'Robbe', habitat: 'Wasser mit **Berg 1** und **Baum 1**, alle drei berühren sich', pattern: [at(0, 0, 'water'), at(1, 0, 'mountain', 1), at(0, 1, 'tree', 1)], points: [5, 10, 16] },
