@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { adoptLate, apply, canTake, newGame, type Action, type Game } from '../engine/game';
+import { adoptLate, apply, canTake, type Action, type Game } from '../engine/game';
 import { askBot } from './askBot';
 import { GameScreen } from './GameScreen';
 import { saveSession, type Session } from './storage';
@@ -12,7 +12,7 @@ const play = (g: Game, who: number, actions: Action[]) => actions.reduce((s, a) 
 const botDue = (g: Game) => (g.over ? -1 : g.players.findIndex((p, i) => i > 0 && (p.building || canTake(g, i))));
 
 /** Partie gegen den Computer. Sie sieht aus wie ein Online-Raum, läuft aber ganz auf diesem Gerät. */
-export function BotGame({ start, onMenu }: { start: Session; onMenu: () => void }) {
+export function BotGame({ start, onMenu, onNew }: { start: Session; onMenu: () => void; onNew: () => void }) {
   const bots = start.bots!;
   const [game, setGame] = useState(start.base);
   const [shown, setShown] = useState<Action[]>([]);
@@ -58,7 +58,7 @@ export function BotGame({ start, onMenu }: { start: Session; onMenu: () => void 
     setSkipping(false);
   };
 
-  const room = useMemo(() => ({ code: '', version: 0, status: game.over ? 'over' as const : 'playing' as const, names: bots.names, looks: bots.looks, me: 0, changed: Date.now(), game: { ...game, draft: shown.length ? shown : undefined } }), [game, shown, bots]);
+  const room = useMemo(() => ({ code: '', version: 0, status: game.over ? 'over' as const : 'playing' as const, names: bots.names, looks: bots.looks, bots: bots.names.map((_, i) => (i ? bots.level : null)), me: 0, changed: Date.now(), game: { ...game, draft: shown.length ? shown : undefined } }), [game, shown, bots]);
   const move = async (actions: Action[]) => { mine.current = []; put(play(game, 0, actions)); };
   const table: Table = {
     room, bots: true, skip: who >= 0 && !skipping ? () => void skip() : undefined,
@@ -66,8 +66,8 @@ export function BotGame({ start, onMenu }: { start: Session; onMenu: () => void 
     adopt: async (card, actions) => { const g = adoptLate(game, 0, card, actions); if (g) put(g); },
     finish: (actions) => move([...actions, { type: 'finish' }]),
     draft: (actions) => { mine.current = actions; save(game); },
-    again: async () => { mine.current = []; plan.current = null; put(newGame(bots.names.length, Math.floor(Math.random() * 2 ** 31), 'turns', game.packs, game.only, game.land)); },
+    again: async () => onNew(),
     nudge: async () => {}, pause: async () => {}, timeout: async () => {}, quit: async () => {},
   };
-  return <GameScreen start={start} table={table} onMenu={onMenu} onNew={onMenu} />;
+  return <GameScreen start={start} table={table} onMenu={onMenu} onNew={onNew} />;
 }

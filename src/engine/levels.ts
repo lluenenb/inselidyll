@@ -11,9 +11,9 @@ const EFFORT: Record<'hard' | 'master', Effort> = {
   master: { width: 8, tries: 8, futures: 40, depth: 3, trust: 3, ms: 900 },
 };
 
-/** Zug eines Computergegners, auch wenn er schon Steine in der Hand hat. */
-export function levelTurn(g: Game, who: number, level: Level, random: () => number): Action[] {
-  if (level === 'hard' || level === 'master') return think(g, who, EFFORT[level], random);
+/** Zug eines Computergegners, auch wenn er schon Steine in der Hand hat. `ms`: Höchstens so lange denkt „Meister“ voraus. */
+export function levelTurn(g: Game, who: number, level: Level, random: () => number, ms = EFFORT.master.ms): Action[] {
+  if (level === 'hard' || level === 'master') return think(g, who, { ...EFFORT[level], ms }, random);
   if (g.players[who].building) return botFinish(g, who);
   if (level === 'medium') return botTurn(g, who)!;
   const some = <T,>(list: T[], n: number) => [...list].map((x) => ({ x, r: random() })).sort((a, b) => a.r - b.r).slice(0, n).map(({ x }) => x);

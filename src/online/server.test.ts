@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { botFinish } from '../engine/bot';
+import { botDue } from './bots';
 import { handle, type Room, type Store } from './server';
 import { NUDGE_MS, type Request } from './protocol';
 
@@ -97,6 +98,66 @@ describe('Online-Raum', () => {
     expect(again.game!.left).toBeUndefined();
     await call(1, { type: 'close' });
     expect(store.rooms.size).toBe(0);
+  });
+  it('Computergegner im Raum: dazuholen, umstellen, wegschicken, nur durch die Leitung', async () => {
+    const { call, store, code } = await table(2);
+    await expect(call(1, { type: 'seatBot', seat: null, level: 'hard' })).rejects.toThrow('leitet');
+    await expect(call(0, { type: 'seatBot', seat: null, level: 'x' })).rejects.toThrow('Stufe');
+    await expect(call(0, { type: 'seatBot', seat: 1, level: null })).rejects.toThrow('kein Computergegner');
+    await call(0, { type: 'seatBot', seat: null, level: 'hard' }); await call(0, { type: 'seatBot', seat: null, level: 'easy' });
+    expect((await call(0, { type: 'seatBot', seat: 2, level: 'master' })).bots).toEqual([null, null, 'master', 'easy']);
+    for (const m of store.rooms.get(code)!.members.slice(2)) expect(m).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect((await call(0, { type: 'seatBot', seat: 2, level: null })).bots).toEqual([null, null, 'easy']);
+    const v = await call(5, { type: 'join', name: 'Neu' });
+    expect([v.me, v.bots, new Set(v.looks).size]).toEqual([3, [null, null, 'easy', null], 4]);
+    // Geht die Leitung, übernimmt ein Mensch. Gehen alle Menschen, verschwindet der Raum.
+    await call(0, { type: 'leave' }); await call(1, { type: 'leave' });
+    expect((await call(5, { type: 'seatBot', seat: 0, level: 'hard' })).bots).toEqual(['hard', null]);
+    await call(5, { type: 'leave' });
+    expect(store.rooms.size).toBe(0);
+  });
+  for (const mode of ['turns', 'overlap'] as const) it(`Partie mit Computergegnern bis zum Ende (${mode})`, async () => {
+    const { call, store, code } = await table(2);
+    for (const level of ['easy', 'hard', 'medium']) await call(0, { type: 'seatBot', seat: null, level });
+    await call(0, { type: 'start', mode, packs: ['thailand'], seconds: 60, played: true });
+    const game = () => store.rooms.get(code)!.game!;
+    await expect(call(7, { type: 'claim', seat: 2 })).rejects.toThrow('Platz');
+    let shown = 0;
+    for (let i = 0; i < 400 && !game().over; i++) {
+      const who = botDue(game()), v = store.rooms.get(code)!.version;
+      if (who >= 0) {
+        // Beide Handys fragen zugleich: Nur ein Schritt zählt.
+        await call(0, { type: 'bot', at: v }); await call(1, { type: 'bot', at: v });
+        expect(store.rooms.get(code)!.version).toBe(v + 1);
+        if (game().draft?.length) shown++;
+      } else {
+        const me = game().taker;
+        expect(me).toBeLessThan(2);
+        await call(me, { type: 'take', display: game().displays.findIndex((d) => d.length), card: null });
+        await call(me, { type: 'finish', actions: botFinish(game(), me).slice(0, -1) });
+      }
+    }
+    expect([game().over, store.rooms.get(code)!.status]).toEqual([true, 'over']);
+    expect(shown > 0).toBe(mode === 'turns');
+    expect(game().players.every((p) => p.cells.filter((c) => c.stack.length).length > 9)).toBe(true);
+    expect(game().played!.ms.slice(2)).toEqual([0, 0, 0]);
+    expect((await call(0, { type: 'again' })).game!.bots).toEqual([null, null, 'easy', 'hard', 'medium']);
+  }, 60000);
+  it('allein mit Computergegnern: Zug zurücknehmen geht sofort, Pause hält sie an', async () => {
+    const { call, store, code } = await table(1);
+    await call(0, { type: 'seatBot', seat: null, level: 'hard' });
+    await call(0, { type: 'start', mode: 'turns' });
+    const room = () => store.rooms.get(code)!;
+    await call(0, { type: 'take', display: 0, card: null });
+    await call(0, { type: 'finish', actions: botFinish(room().game!, 0).slice(0, -1) });
+    await call(0, { type: 'pause', on: true });
+    const v = room().version; await call(0, { type: 'bot', at: v }); expect(room().version).toBe(v);
+    await call(0, { type: 'pause', on: false });
+    await call(0, { type: 'bot', at: room().version });
+    expect(room().game!.players[1].building).toBe(true);
+    const back = await call(0, { type: 'undo', to: 'finish' });
+    expect([back.game!.players[0].building, back.game!.players[1].building, back.game!.draft]).toEqual([true, false, undefined]);
+    expect(back.game!.players[1].cells.every((c) => !c.stack.length)).toBe(true);
   });
   it('verrät Beutel und Kartenstapel nie', async () => {
     const { call, store, code } = await table(2);

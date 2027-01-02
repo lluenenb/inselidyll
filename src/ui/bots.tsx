@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import type { Level } from '../engine/levels';
+import { CAST } from '../online/bots';
 
-/** Die Mitspieler vom Computer: Tier und Name gehören zusammen. */
-const CAST: [string, string][] = [['fox', 'Fritz'], ['hedgehog', 'Igor'], ['otter', 'Otto'], ['bear', 'Bruno'], ['koala', 'Kalle'], ['llama', 'Lotte'], ['penguin', 'Pina'], ['owl', 'Ulla'], ['mouse', 'Mimi'], ['parrot', 'Polly']];
 export interface Bots { names: string[]; looks: string[]; level: Level }
 export interface BotChoice { count: number; level: Level }
 export const LEVELS: { id: Level; name: string; text: string }[] = [
@@ -34,7 +33,7 @@ export function BotPicker() {
   return <section className="time bots" aria-label="Computergegner">
     <h2>Computergegner</h2>
     <div className="time-row">{[0, 1, 2, 3, 4].map((n) => <button type="button" key={n} aria-pressed={choice.count === n} className={choice.count === n ? 'selected' : ''} onClick={() => choose({ ...choice, count: n })}>{n || 'Keine'}</button>)}</div>
-    {choice.count > 0 && <><div className="time-row">{LEVELS.map((l) => <button type="button" key={l.id} aria-pressed={choice.level === l.id} className={choice.level === l.id ? 'selected' : ''} onClick={() => choose({ ...choice, level: l.id })}>{l.name}</button>)}</div>
-      <p>{LEVELS.find((l) => l.id === choice.level)!.text}</p></>}
+    <div className="time-row">{LEVELS.map((l) => <button type="button" key={l.id} aria-pressed={!!choice.count && choice.level === l.id} className={choice.count && choice.level === l.id ? 'selected' : ''} onClick={() => choose({ count: choice.count || 1, level: l.id })}>{l.name}</button>)}</div>
+    <p>{choice.count ? LEVELS.find((l) => l.id === choice.level)!.text : 'Du spielst allein. Tippe eine Stufe an, um gegen den Computer zu spielen.'}</p>
   </section>;
 }

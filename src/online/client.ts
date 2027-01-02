@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { botsOf } from './bots';
 import { looksOf, type Request, type RoomView } from './protocol';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -96,7 +97,7 @@ export function follow(code: string, onView: (v: RoomView) => void, onGone: (mov
   if (!local) void connect().then((c) => {
     if (stopped) return;
     const channel = c.channel(`raum-${code}`).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `code=eq.${code}` }, ({ new: r }) => {
-      if (Array.isArray(r.members)) onView({ code, version: r.version, status: r.status, names: r.names, looks: looksOf(r as { names: string[]; looks?: string[] }), game: r.game, me: r.members.indexOf(uid), changed: Date.parse(r.changed) });
+      if (Array.isArray(r.members)) onView({ code, version: r.version, status: r.status, names: r.names, looks: looksOf(r as { names: string[]; looks?: string[] }), bots: botsOf(r.members), game: r.game, me: r.members.indexOf(uid), changed: Date.parse(r.changed) });
       else refresh();
     })
       // Gelöschte Räume meldet die Datenbank nur mit ihrem Code.

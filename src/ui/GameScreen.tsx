@@ -225,7 +225,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
     if (!game.over) { setResult(false); setFinale(null); wasOver.current = false; return; }
     const { total } = score(game.players[who]), best = loadBest();
     if (total > best) saveBest(total);
-    rememberIsland(game, who, names, looks, table?.bots);
+    rememberIsland(game, who, names, looks, table?.bots || table?.room.names.every((_, i) => i === who || !!table.room.bots[i]));
     void sync().catch(() => {});
     setRecord({ best: Math.max(total, best), isNew: total > best });
     setWatching(null);
@@ -558,7 +558,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
         <button type="button" onClick={() => setOpen('rules')}>Regeln</button>
         <button type="button" onClick={() => setOpen('settings')}>Einstellungen</button>
         {home}
-        {table && !table.bots && <button type="button" onClick={() => setOpen('leave')}>Spiel verlassen</button>}</div></Modal>}
+        {(!table || table.bots) && !tutorial && <button type="button" onClick={onNew}>Neue Partie</button>}{table && !table.bots && <button type="button" onClick={() => setOpen('leave')}>Spiel verlassen</button>}</div></Modal>}
       {open === 'leave' && table && <LeaveSheet room={table.room} onQuit={table.quit} onClose={() => setOpen(null)} />}
       {open === 'settings' && <Settings onClose={() => setOpen(null)} />}
       {open === 'photo' && <PhotoSheet players={game.players} names={names} looks={looks} who={who} start={watching ?? who} date={new Date()} onClose={() => setOpen(null)} />}

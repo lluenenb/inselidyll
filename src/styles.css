@@ -188,6 +188,9 @@ dialog::backdrop { background: #2f423866; }
 .look img { width: 72px; height: 72px; } .look span { display: grid; font-size: 15px; font-weight: 600; } .look b { font: 600 21px var(--display); }
 .people li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .people li button { min-height: 44px; padding: 4px 13px; font-size: 14px; }
+.people li small { display: block; color: var(--soft); font-size: 13px; font-weight: 500; line-height: 1.2; }
+.people li select { min-height: 44px; padding: 4px 8px; border: 2px solid var(--line); border-radius: 16px; background: #fffaf0; color: inherit; font: 600 15px var(--display); }
+.people li .drop { min-width: 44px; padding: 0; }
 .looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 .looks button { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 2px 8px; min-width: 0; font-size: 13px; line-height: 1.15; hyphens: auto; background: var(--tint); border-color: transparent; }
 .looks button.selected { border-color: var(--green); background: #fff; } .looks button:disabled { opacity: 0.35; }

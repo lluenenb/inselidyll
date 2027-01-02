@@ -41,7 +41,7 @@ export function rewind(g: OnlineGame, who: number, to: UndoTo): OnlineGame | nul
   return next;
 }
 
-export const voters = (g: OnlineGame, who: number) => g.players.map((_, i) => i).filter((i) => i !== who && !g.left?.includes(i));
+export const voters = (g: OnlineGame, who: number) => g.players.map((_, i) => i).filter((i) => i !== who && !g.left?.includes(i) && !g.bots?.[i]);
 export const votesNeeded = (g: OnlineGame, who: number) => Math.floor(voters(g, who).length / 2) + 1;
 
 /** Beendet die Abstimmung ohne Folgen; die Uhr läuft weiter. */

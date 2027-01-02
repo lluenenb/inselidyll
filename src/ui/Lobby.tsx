@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { follow, lastLook, lastName, rememberLook, rememberName, quitRoom, rememberRoom, send } from '../online/client';
 import type { Action, Mode } from '../engine/game';
 import { animal } from '../engine/animals';
-import { cleanCode, CODE_LENGTH, looksOf, LOOKS, MAX_PLAYERS, type Request, type RoomView } from '../online/protocol';
+import { botDue } from '../online/bots';
+import type { Level } from '../engine/levels';
+import { LEVELS, loadBotChoice } from './bots';
+import { cleanCode, CODE_LENGTH, hostOf, pausedBy, peopleOf, looksOf, LOOKS, MAX_PLAYERS, type Request, type RoomView } from '../online/protocol';
 import { animalImage } from '../scene/cardArt';
 import { GameScreen } from './GameScreen';
 import { LandPicker, loadLand, loadOnly, loadPacks, PackPicker } from './packs';
@@ -20,6 +23,28 @@ const MODES: { id: Mode; name: string; text: string }[] = [
   { id: 'turns', name: 'Nacheinander', text: 'Alle sehen live, welche Steine genommen und wohin sie gesetzt werden.' },
   { id: 'overlap', name: 'Nebeneinander', text: 'Während du baust, wählt schon die nächste Person. Das geht schneller.' },
 ];
+
+/** Tempo der Computergegner in Millisekunden: überlegen, setzen, abgeben. Meldet sich das erste Handy nicht, fragt nach `NEXT` das nächste. */
+const THINK = 700, STEP = 520, REST = 650, NEXT = 4000;
+
+/** Lässt Computergegner im Raum ziehen und zeigt ihre Steine nacheinander. Gerechnet wird auf dem Server. */
+function useRoomBots(room: RoomView | null, ask: (req: Request) => Promise<void>): RoomView | null {
+  const g = room?.game, who = g && room.status === 'playing' && !pausedBy(g) && !g.vote ? botDue(g) : -1;
+  const building = g?.draft ? g.players.findIndex((p, i) => p.building && !!g.bots?.[i]) : -1;
+  const [at, setAt] = useState({ version: 0, steps: 0, tries: 0 });
+  const now = at.version === room?.version ? at : { version: room?.version ?? 0, steps: 0, tries: 0 }, all = building >= 0 ? g!.draft!.length : 0;
+  useEffect(() => {
+    if (!room || who < 0) return;
+    const more = now.steps < all, turn = Math.max(0, peopleOf(room).indexOf(room.me));
+    const t = setTimeout(() => {
+      if (more) return setAt({ ...now, steps: now.steps + 1 });
+      const again = () => setAt({ ...now, tries: now.tries + 1 });
+      void ask({ type: 'bot', code: room.code, at: room.version }).catch(again);
+    }, more ? STEP : (building >= 0 ? REST : THINK) + (turn + now.tries) * NEXT);
+    return () => clearTimeout(t);
+  }, [room, who, all, now.steps, now.tries]);
+  return useMemo(() => (room?.game && building >= 0 ? { ...room, game: { ...room.game, draft: room.game.draft!.slice(0, now.steps) } } : room), [room, building, now.steps]);
+}
 
 /** Raum eröffnen, beitreten, warten und gemeinsam spielen. */
 export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () => void }) {
@@ -105,9 +130,10 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
     d.busy = false;
   };
 
+  const shown = useRoomBots(room, ask);
   if (room?.game) {
     const table: Table = {
-      room,
+      room: shown!,
       take: (display, card) => ask({ type: 'take', code: room.code, display, card }),
       adopt: (card, actions) => { drafts.current.next = null; return ask({ type: 'adopt', code: room.code, card, actions }); },
       finish: (actions) => { drafts.current.next = null; return ask({ type: 'finish', code: room.code, actions }); },
@@ -132,7 +158,8 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
     } catch (e) { if ((e as Error).name !== 'AbortError') setError(`Kopieren ging nicht. Der Code ist ${room!.code}.`); }
   };
   const remember = () => { rememberName(name.trim()); rememberLook(look); };
-  const looks = room ? looksOf(room) : [];
+  const looks = room ? looksOf(room) : [], leads = !!room && hostOf(room) === room.me;
+  const seatBot = (seat: number | null, level: Level | null) => void attempt({ type: 'seatBot', code: room!.code, seat, level });
   const pick = (id: string) => {
     setLook(id); rememberLook(id);
     if (room && id !== looks[room.me]) void attempt({ type: 'look', code: room.code, look: id });
@@ -146,20 +173,21 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
           <p className="code" aria-label={`Raumcode ${room.code}`}>{room.code}</p>
           <button type="button" className="primary" onClick={() => void share()}>{copied ? 'Link kopiert' : 'Einladungslink teilen'}</button>
           <ul className="people">{Array.from({ length: MAX_PLAYERS }, (_, i) => <li key={i} className={room.names[i] ? '' : 'empty'}>
-            {room.names[i] ? <><img src={animalImage(looks[i])} alt="" /><span>{room.names[i]}{i === room.me && ' (du)'}</span>{i === room.me && <button type="button" disabled={busy} onClick={() => setPicking(true)}>Tier ändern</button>}</> : <span>Noch frei</span>}</li>)}</ul>
-          {room.me === 0 && <div className="modes" role="radiogroup" aria-label="Spielweise">{MODES.map((m) => <button type="button" key={m.id} role="radio" aria-checked={mode === m.id} className={mode === m.id ? 'selected' : ''} onClick={() => setMode(m.id)}><b>{m.name}</b><span>{m.text}</span></button>)}</div>}
-          {room.me === 0 && <TimePicker onChange={setSeconds} />}
-          {room.me === 0 && <PlayedPicker onChange={setPlayed} />}
-          {room.me === 0 && <LandPicker onChange={setLand} />}
-          {room.me === 0 && <PackPicker onChange={(p, o) => { setPacks(p); setOnly(o); }} />}
-          {room.me === 0 ? <button type="button" className="primary" disabled={busy || room.names.length < 2} onClick={() => void attempt({ type: 'start', code: room.code, mode, packs, only, land, seconds, played })}>
-            {room.names.length < 2 ? 'Warte auf Mitspielende …' : `Mit ${room.names.length} Personen starten`}</button>
-            : <p className="calm">{room.names[0]} startet die Partie.</p>}
+            {room.names[i] ? <><img src={animalImage(looks[i])} alt="" /><span>{room.names[i]}{i === room.me && ' (du)'}{room.bots[i] && !leads && <small>Computer, {LEVELS.find((l) => l.id === room.bots[i])!.name}</small>}{room.bots[i] && leads && <small>Computer</small>}</span>
+              {room.bots[i] && leads && <><select aria-label={`Stufe von ${room.names[i]}`} disabled={busy} value={room.bots[i]!} onChange={(e) => seatBot(i, e.target.value as Level)}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select><button type="button" className="drop" aria-label={`${room.names[i]} wegschicken`} disabled={busy} onClick={() => seatBot(i, null)}>✕</button></>}{i === room.me && <button type="button" disabled={busy} onClick={() => setPicking(true)}>Tier ändern</button>}</> : <><span>Noch frei</span>{leads && i === room.names.length && <button type="button" disabled={busy} onClick={() => seatBot(null, loadBotChoice().level)}>+ Computer</button>}</>}</li>)}</ul>
+          {leads && <div className="modes" role="radiogroup" aria-label="Spielweise">{MODES.map((m) => <button type="button" key={m.id} role="radio" aria-checked={mode === m.id} className={mode === m.id ? 'selected' : ''} onClick={() => setMode(m.id)}><b>{m.name}</b><span>{m.text}</span></button>)}</div>}
+          {leads && <TimePicker onChange={setSeconds} />}
+          {leads && <PlayedPicker onChange={setPlayed} />}
+          {leads && <LandPicker onChange={setLand} />}
+          {leads && <PackPicker onChange={(p, o) => { setPacks(p); setOnly(o); }} />}
+          {leads ? <button type="button" className="primary" disabled={busy || room.names.length < 2} onClick={() => void attempt({ type: 'start', code: room.code, mode, packs, only, land, seconds, played })}>
+            {room.names.length < 2 ? 'Warte auf Mitspielende …' : room.bots.some(Boolean) ? `Zu ${['zweit', 'dritt', 'viert', 'fünft'][room.names.length - 2]} starten` : `Mit ${room.names.length} Personen starten`}</button>
+            : <p className="calm">{room.names[hostOf(room)]} startet die Partie.</p>}
           <button type="button" disabled={busy} onClick={() => setLeaving(true)}>Raum verlassen</button>
         </> : seats ? <>
           <p className="code" aria-label={`Raumcode ${seats.code}`}>{seats.code}</p>
           <p className="calm">Diese Partie läuft schon. Tippe an, wer du bist, und spiele auf diesem Gerät weiter.</p>
-          <div className="who-list" role="radiogroup" aria-label="Wer bist du?">{seats.names.map((n, i) => <button type="button" key={i} role="radio" aria-checked={mine === i} className={mine === i ? 'selected' : ''} onClick={() => setMine(i)}><img src={animalImage(looksOf(seats)[i])} alt="" /><span>{n}</span></button>)}</div>
+          <div className="who-list" role="radiogroup" aria-label="Wer bist du?">{seats.names.map((n, i) => !seats.bots[i] && <button type="button" key={i} role="radio" aria-checked={mine === i} className={mine === i ? 'selected' : ''} onClick={() => setMine(i)}><img src={animalImage(looksOf(seats)[i])} alt="" /><span>{n}</span></button>)}</div>
           <button type="button" className="primary" disabled={busy || mine === null} onClick={() => void attempt({ type: 'claim', code: seats.code, seat: mine! })}>{mine === null ? 'Wähle deinen Namen' : `Als ${seats.names[mine]} weiterspielen`}</button>
           {mine !== null && <p className="calm">Lief {seats.names[mine]} bisher auf einem anderen Gerät, endet die Partie dort.</p>}
           <button type="button" disabled={busy} onClick={() => { setSeats(null); setInvited(''); setCode(''); }}>Anderer Raum</button>
@@ -171,7 +199,7 @@ export function Lobby({ invited: link, onMenu }: { invited: string; onMenu: () =
             <p className="or">oder mit Code beitreten</p>
             <div className="join"><input id="code" aria-label="Raumcode" placeholder="Code" value={code} autoCapitalize="characters" autoComplete="off" onChange={(e) => setCode(cleanCode(e.target.value))} />
               <button type="button" disabled={busy || !name.trim() || code.length < CODE_LENGTH} onClick={() => { remember(); void join(code); }}>Beitreten</button></div></>}
-          <p className="calm">2 bis 5 Personen, ohne Anmeldung. Dein Name ist nur im Raum sichtbar.</p>
+          <p className="calm">2 bis 5 Plätze, ohne Anmeldung. Freie Plätze kannst du mit Computergegnern füllen. Dein Name ist nur im Raum sichtbar.</p>
         </>}
         {leaving && room && <LeaveSheet room={room} onQuit={quit} onClose={() => setLeaving(false)} />}
         {picking && <LookPicker look={room ? looks[room.me] : look} taken={looks.filter((_, i) => i !== room?.me)} onPick={pick} onClose={() => setPicking(false)} />}

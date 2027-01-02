@@ -31,6 +31,7 @@ Die Oberfläche in Handygröße ansehen (390 × 844), auch mit Schriftgröße �
 - `brain.ts` rechnet mit eigenen Tabellen, die aus den Regeln erzeugt werden. Ein Test vergleicht beide Rechnungen.
 - Die Bots sehen nie, was als Nächstes aus Beutel oder Stapel kommt. Sie würfeln es aus.
 - `ui/askBot.ts` lässt im Hintergrund rechnen, ohne Worker springt es auf die Seite selbst zurück.
+- Online sitzen Computergegner als erfundene Kennung in `members` (`online/bots.ts`). Der Server rechnet ihre Züge, angestoßen von einem der Handys (`useRoomBots` in `Lobby.tsx`).
 - Wer online einen Raum verlässt, wird weiter von `bot.ts` vertreten.
 
 ## Tiere abstimmen
