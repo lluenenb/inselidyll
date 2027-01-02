@@ -5,8 +5,8 @@ import { GameScreen } from './GameScreen';
 import { saveSession, type Session } from './storage';
 import type { Table } from './tableView';
 
-/** Tempo der Computergegner in Millisekunden: überlegen, setzen, abgeben. */
-const THINK = 900, STEP = 520, REST = 650;
+/** Tempo der Computergegner in Millisekunden: überlegen, setzen, abgeben. Beim Überspringen denkt „Meister“ kürzer. */
+const SKIP_MS = 500, THINK = 900, STEP = 520, REST = 650;
 const play = (g: Game, who: number, actions: Action[]) => actions.reduce((s, a) => apply(s, who, a) ?? s, g);
 /** Wer vom Computer gerade etwas tun muss, sonst -1. */
 const botDue = (g: Game) => (g.over ? -1 : g.players.findIndex((p, i) => i > 0 && (p.building || canTake(g, i))));
@@ -48,7 +48,7 @@ export function BotGame({ start, onMenu, onNew }: { start: Session; onMenu: () =
     let g = game, due = who, ready = plan.current;
     plan.current = null;
     while (due >= 0) {
-      const next = ready ?? await askBot(g, due, bots.level);
+      const next = ready ?? await askBot(g, due, bots.level, SKIP_MS);
       if (gone.current) return;
       ready = null;
       g = play(g, due, next);

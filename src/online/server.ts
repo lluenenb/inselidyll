@@ -50,7 +50,10 @@ function playForLeft(r: Room, now: number): Room {
   return { ...r, game: g, status: g.over ? 'over' : 'playing' };
 }
 
-/** Auf dem Server hat ein Computergegner weniger Zeit zum Vorausdenken als auf dem eigenen Handy. */
+/** Zug eines Computergegners, den ein Handy ausgerechnet hat, wenn er erlaubt ist. */
+const sentMoves = (g: Game, who: number, actions: unknown): Action[] | null => (Array.isArray(actions) && actions.length <= 40 && actions[0]?.type === 'take' && actions.at(-1)?.type === 'finish'
+  && actions.reduce<Game | null>((s, a) => s && apply(s, who, a), g) ? actions : null);
+/** Auf dem Server hat ein Computergegner nur wenig Zeit zum Vorausdenken. */
 const BOT_MS = 400;
 const botMoves = (g: OnlineGame, who: number) => levelTurn(g, who, g.bots![who]!, () => randomInt(2 ** 31) / 2 ** 31, BOT_MS);
 
@@ -154,7 +157,7 @@ function change(r: Room, uid: string, req: Exclude<Request, { type: 'create' | '
   if (req.type === 'bot') {
     mover = botDue(g);
     if (!g.players[mover].building) {
-      const [take, ...build] = botMoves(g, mover);
+      const [take, ...build] = sentMoves(g, mover, req.actions) ?? botMoves(g, mover);
       next = play(g, mover, [take]);
       // Nacheinander sehen alle beim Bauen zu, deshalb endet der Zug erst mit der nächsten Anfrage.
       if (g.mode === 'turns') plan = build.slice(0, -1); else next = play(next, mover, build);

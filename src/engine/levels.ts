@@ -8,12 +8,12 @@ const SIGHT = { displays: 1, cards: 1, adopts: 0.45 };
 /** „Schwer“ baut in allen Reihenfolgen, „Meister“ spielt seine besten Züge zusätzlich in Gedanken ein paar Runden weiter. */
 const EFFORT: Record<'hard' | 'master', Effort> = {
   hard: { width: 6, tries: 1, futures: 0 },
-  master: { width: 8, tries: 8, futures: 40, depth: 3, trust: 3, ms: 900 },
+  master: { width: 10, tries: 12, futures: 200, depth: 3, trust: 3, ms: 1500 },
 };
 
 /** Zug eines Computergegners, auch wenn er schon Steine in der Hand hat. `ms`: Höchstens so lange denkt „Meister“ voraus. */
 export function levelTurn(g: Game, who: number, level: Level, random: () => number, ms = EFFORT.master.ms): Action[] {
-  if (level === 'hard' || level === 'master') return think(g, who, { ...EFFORT[level], ms }, random);
+  if (level === 'hard' || level === 'master') return think(g, who, { ...EFFORT[level], ms, ...(ms! < 1000 && { width: 8, tries: 8 }) }, random);
   if (g.players[who].building) return botFinish(g, who);
   if (level === 'medium') return botTurn(g, who)!;
   const some = <T,>(list: T[], n: number) => [...list].map((x) => ({ x, r: random() })).sort((a, b) => a.r - b.r).slice(0, n).map(({ x }) => x);

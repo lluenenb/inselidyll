@@ -11,8 +11,8 @@ function giveUp() {
   for (const [id, w] of waiting) { waiting.delete(id); w.answer(w.here()); }
 }
 
-/** Zug eines Computergegners. */
-export function askBot(game: Game, who: number, level: Level): Promise<Action[]> {
+/** Zug eines Computergegners. `ms`: So lange darf „Meister“ vorausdenken. */
+export function askBot(game: Game, who: number, level: Level, ms?: number): Promise<Action[]> {
   if (worker === undefined) {
     try {
       worker = new Worker(new URL('./botWorker.ts', import.meta.url), { type: 'module' });
@@ -20,7 +20,7 @@ export function askBot(game: Game, who: number, level: Level): Promise<Action[]>
       worker.onmessage = ({ data }: MessageEvent<{ id: number; actions: Action[] }>) => { waiting.get(data.id)?.answer(data.actions); waiting.delete(data.id); };
     } catch { worker = null; }
   }
-  const here = () => levelTurn(game, who, level, Math.random);
+  const here = () => levelTurn(game, who, level, Math.random, ms);
   if (!worker) return Promise.resolve().then(here);
-  return new Promise((answer) => { waiting.set(++last, { answer, here }); worker!.postMessage({ id: last, game, who, level }); });
+  return new Promise((answer) => { waiting.set(++last, { answer, here }); worker!.postMessage({ id: last, game, who, level, ms }); });
 }

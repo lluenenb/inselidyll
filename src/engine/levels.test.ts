@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { PACKS } from './animals';
+import { animal, habitats, PACKS } from './animals';
 import { judge, readMind } from './brain';
-import { apply, newGame, score } from './game';
+import { apply, isComplete, newGame, score } from './game';
 import { levelTurn, type Level } from './levels';
 
 test('Computergegner jeder Stufe ziehen immer gültig, bis die Partie vorbei ist', () => {
@@ -29,6 +29,18 @@ test('Die schnelle Rechnung der starken Gegner zählt genau wie die Regeln', () 
       g = levelTurn(g, who, n % 3 ? 'hard' : 'easy', random).reduce((x, a) => apply(x, who, a)!, g);
       const p = g.players[who];
       expect(judge(readMind(p.cells, p.cards), 0)).toBe(score(p).total);
+    }
+  }
+}, 30000);
+
+test('Starke Gegner lassen am Ende ihres Zugs kein Tier stehen, das einziehen könnte', () => {
+  for (let n = 0; n < 4; n++) {
+    let g = newGame(3, 300 + n, 'turns', ['nordpol']);
+    while (!g.over) {
+      const who = g.taker;
+      g = levelTurn(g, who, 'hard', Math.random).reduce((x, a) => apply(x, who, a)!, g);
+      const p = g.players[who];
+      for (const c of p.cards) if (!isComplete(c)) expect(habitats(p.cells, animal(c.id))).toEqual([]);
     }
   }
 }, 30000);

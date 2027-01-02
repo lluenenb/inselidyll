@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { botFinish } from '../engine/bot';
+import { botFinish, botTurn } from '../engine/bot';
 import { botDue } from './bots';
+import { guessHidden } from './hidden';
 import { handle, type Room, type Store } from './server';
 import { NUDGE_MS, type Request } from './protocol';
 
@@ -143,6 +144,23 @@ describe('Online-Raum', () => {
     expect(game().played!.ms.slice(2)).toEqual([0, 0, 0]);
     expect((await call(0, { type: 'again' })).game!.bots).toEqual([null, null, 'easy', 'hard', 'medium']);
   }, 60000);
+  it('Zug vom Handy: erlaubte gelten, falsche rechnet der Server selbst; der Beutel lässt sich genau mitzählen', async () => {
+    const { call, store, code } = await table(1);
+    await call(0, { type: 'seatBot', seat: null, level: 'hard' });
+    const game = () => store.rooms.get(code)!.game!, sorted = (l: string[]) => [...l].sort();
+    await call(0, { type: 'start', mode: 'turns', packs: ['nordpol', 'magie'] });
+    for (const good of [true, false, true]) {
+      const seen = (await call(0, { type: 'take', display: 0, card: null })).game!, hidden = guessHidden(seen);
+      expect(sorted(hidden.bag)).toEqual(sorted(game().bag)); expect(sorted(hidden.deck)).toEqual(sorted(game().deck));
+      const v = await call(0, { type: 'finish', actions: botFinish(game(), 0).slice(0, -1) });
+      const plan = botTurn(guessHidden(v.game!), 1)!, before = game().players[1].cells;
+      const w = await call(0, { type: 'bot', at: v.version, actions: good ? plan : [{ type: 'take', display: 0, card: null }, { type: 'finish' }] });
+      if (good) expect(w.game!.draft).toEqual(plan.slice(1, -1)); else expect(w.game!.draft!.filter((a) => a.type === 'place')).toHaveLength(3);
+      const done = await call(0, { type: 'bot', at: w.version });
+      expect(done.game!.players[1].building).toBe(false);
+      expect(done.game!.players[1].cells).not.toEqual(before);
+    }
+  });
   it('allein mit Computergegnern: Zug zurücknehmen geht sofort, Pause hält sie an', async () => {
     const { call, store, code } = await table(1);
     await call(0, { type: 'seatBot', seat: null, level: 'hard' });

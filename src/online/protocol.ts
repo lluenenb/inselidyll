@@ -40,8 +40,8 @@ export type Request =
   | { type: 'start'; code: string; mode: Mode; packs?: string[]; only?: boolean; land?: Land; seconds?: number | null; played?: boolean }
   /** Computergegner dazuholen (`seat` null), umstellen oder wegschicken (`level` null). */
   | { type: 'seatBot'; code: string; seat: number | null; level: Level | null }
-  /** Der Computergegner, der dran ist, macht seinen nächsten Schritt. `at` ist die Fassung, auf die sich das bezieht: Fragen mehrere zugleich, zählt nur die erste. */
-  | { type: 'bot'; code: string; at: number }
+  /** Der Computergegner, der dran ist, macht seinen nächsten Schritt. `at` ist die Fassung, auf die sich das bezieht: Fragen mehrere zugleich, zählt nur die erste. Den ganzen Zug (`actions`) rechnet das Handy aus, es hat mehr Zeit als der Server. Der prüft jeden Schritt und rechnet selbst, wenn etwas fehlt oder nicht stimmt. */
+  | { type: 'bot'; code: string; at: number; actions?: Action[] }
   | { type: 'pause'; code: string; on: boolean }
   /** Die Zeit ist um. Die eigene Person schickt mit, was sie schon gebaut hat. */
   | { type: 'timeout'; code: string; actions: Action[] }

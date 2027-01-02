@@ -3,6 +3,8 @@ import { follow, lastLook, lastName, rememberLook, rememberName, quitRoom, remem
 import type { Action, Mode } from '../engine/game';
 import { animal } from '../engine/animals';
 import { botDue } from '../online/bots';
+import { guessHidden } from '../online/hidden';
+import { askBot } from './askBot';
 import type { Level } from '../engine/levels';
 import { LEVELS, loadBotChoice } from './bots';
 import { cleanCode, CODE_LENGTH, hostOf, pausedBy, peopleOf, looksOf, LOOKS, MAX_PLAYERS, type Request, type RoomView } from '../online/protocol';
@@ -24,10 +26,10 @@ const MODES: { id: Mode; name: string; text: string }[] = [
   { id: 'overlap', name: 'Nebeneinander', text: 'Während du baust, wählt schon die nächste Person. Das geht schneller.' },
 ];
 
-/** Tempo der Computergegner in Millisekunden: überlegen, setzen, abgeben. Meldet sich das erste Handy nicht, fragt nach `NEXT` das nächste. */
-const THINK = 700, STEP = 520, REST = 650, NEXT = 4000;
+/** Tempo der Computergegner in Millisekunden: überlegen, setzen, abgeben. Meldet sich das erste Handy nicht, fragt nach `NEXT` das nächste. `MASTER_MS`: So lange denkt „Meister“ voraus. */
+const THINK = 700, STEP = 520, REST = 650, NEXT = 7000, MASTER_MS = 2500;
 
-/** Lässt Computergegner im Raum ziehen und zeigt ihre Steine nacheinander. Gerechnet wird auf dem Server. */
+/** Lässt Computergegner im Raum ziehen und zeigt ihre Steine nacheinander. Gerechnet wird auf einem der Handys, der Server prüft den Zug. */
 function useRoomBots(room: RoomView | null, ask: (req: Request) => Promise<void>): RoomView | null {
   const g = room?.game, who = g && room.status === 'playing' && !pausedBy(g) && !g.vote ? botDue(g) : -1;
   const building = g?.draft ? g.players.findIndex((p, i) => p.building && !!g.bots?.[i]) : -1;
@@ -36,12 +38,14 @@ function useRoomBots(room: RoomView | null, ask: (req: Request) => Promise<void>
   useEffect(() => {
     if (!room || who < 0) return;
     const more = now.steps < all, turn = Math.max(0, peopleOf(room).indexOf(room.me));
-    const t = setTimeout(() => {
+    let live = true;
+    const t = setTimeout(async () => {
       if (more) return setAt({ ...now, steps: now.steps + 1 });
       const again = () => setAt({ ...now, tries: now.tries + 1 });
-      void ask({ type: 'bot', code: room.code, at: room.version }).catch(again);
+      const actions = building >= 0 ? undefined : await askBot(guessHidden(g!), who, g!.bots![who]!, MASTER_MS).catch(() => undefined);
+      if (live) await ask({ type: 'bot', code: room.code, at: room.version, actions }).catch(() => live && again());
     }, more ? STEP : (building >= 0 ? REST : THINK) + (turn + now.tries) * NEXT);
-    return () => clearTimeout(t);
+    return () => { live = false; clearTimeout(t); };
   }, [room, who, all, now.steps, now.tries]);
   return useMemo(() => (room?.game && building >= 0 ? { ...room, game: { ...room.game, draft: room.game.draft!.slice(0, now.steps) } } : room), [room, building, now.steps]);
 }

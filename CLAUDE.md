@@ -26,12 +26,13 @@ Die Oberfläche in Handygröße ansehen (390 × 844), auch mit Schriftgröße �
 | Leicht | `levels.ts`, `bot.ts` | gierig, sieht nur eine Steingruppe und selten ein Tier |
 | Mittel | `bot.ts` | gierig über das ganze Angebot |
 | Schwer | `brain.ts` | alle Baureihenfolgen, bewertet angefangene Lebensräume und die Restzeit |
-| Meister | `brain.ts` | wie Schwer, spielt die 8 besten Züge zusätzlich 3 Runden in Gedanken weiter |
+| Meister | `brain.ts` | wie Schwer, spielt die 12 besten Züge zusätzlich 3 Runden in Gedanken weiter |
 
 - `brain.ts` rechnet mit eigenen Tabellen, die aus den Regeln erzeugt werden. Ein Test vergleicht beide Rechnungen.
 - Die Bots sehen nie, was als Nächstes aus Beutel oder Stapel kommt. Sie würfeln es aus.
+- Starke Bots lassen am Zugende nie ein Tier stehen, das einziehen könnte (Test vorhanden). Die Restzeit schätzen sie am Tempo der anderen.
 - `ui/askBot.ts` lässt im Hintergrund rechnen, ohne Worker springt es auf die Seite selbst zurück.
-- Online sitzen Computergegner als erfundene Kennung in `members` (`online/bots.ts`). Der Server rechnet ihre Züge, angestoßen von einem der Handys (`useRoomBots` in `Lobby.tsx`).
+- Online sitzen Computergegner als erfundene Kennung in `members` (`online/bots.ts`). Eines der Handys rechnet ihren Zug (`useRoomBots` in `Lobby.tsx`, verdeckte Steine zählt `online/hidden.ts` mit), der Server prüft ihn und rechnet notfalls kurz selbst.
 - Wer online einen Raum verlässt, wird weiter von `bot.ts` vertreten.
 
 ## Tiere abstimmen
