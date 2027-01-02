@@ -1,3 +1,4 @@
+import { placesOf } from '../engine/game';
 import '../profile.css';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { animal, ANIMALS, PACKS } from '../engine/animals';
@@ -10,7 +11,7 @@ import { setLand } from '../scene/models';
 import { islandThumb } from '../scene/thumbs';
 import { hasWebGL } from '../scene/webgl';
 import { Account } from './Account';
-import { albumStats, loadAlbum, placeOf, playersOf, totalsOf, type Memory } from './album';
+import { albumStats, loadAlbum, playersOf, totalsOf, type Memory } from './album';
 import { BoardView } from './BoardView';
 import { BackIcon, CameraIcon, NextIcon } from './icons';
 import { LookPicker } from './LookPicker';
@@ -22,7 +23,7 @@ import { loadBest } from './storage';
 
 export const ownLook = () => (LOOKS.includes(lastLook()) ? lastLook() : LOOKS[0]);
 const day = (m: Memory) => new Date(m.date).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
-const placing = (totals: number[], i: number) => (placeOf(totals, i) === 1 ? (totals.filter((n) => n === totals[i]).length > 1 ? 'Geteilter Sieg' : 'Gewonnen') : `Platz ${placeOf(totals, i)} von ${totals.length}`);
+const placing = (memory: Memory, i: number) => { const places = placesOf(playersOf(memory)); return places[i] > 1 ? `Platz ${places[i]} von ${places.length}` : places.filter((n) => n === 1).length > 1 ? 'Geteilter Sieg' : 'Gewonnen'; };
 const CURRENT = new Set([...ANIMALS, ...PACKS.flatMap((p) => p.animals)].map((a) => a.name)), ALL = CURRENT.size;
 
 /** Name, Tier, Zahlen und alle fertigen Inseln dieses Geräts. */
@@ -87,7 +88,7 @@ function Island({ memory, onOpen }: { memory: Memory; onOpen: () => void }) {
   }, []);
   return <li ref={box}><button type="button" onClick={onOpen} aria-label={`Insel vom ${day(memory)} mit ${totals[me]} Punkten ansehen`}>
     <span className="thumb">{url && <img src={url} alt="" />}<b>{totals[me]}</b></span>
-    <strong>{names ? placing(totals, me) : 'Allein'}</strong>
+    <strong>{names ? placing(memory, me) : 'Allein'}</strong>
     <span className="when">{new Date(memory.date).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
     {names && <span className="with">{looks.map((l, i) => i !== me && <img key={i} src={animalImage(l)} alt={names[i]} />)}</span>}
   </button></li>;
@@ -123,7 +124,7 @@ function Visit({ album, start, onClose }: { album: Memory[]; start: number; onCl
         <div><h1>{who === me ? 'Deine Insel' : `Insel von ${names?.[who]}`}</h1><p>{day(memory)}</p></div></header>
       <div className="visit-base" ref={base}>
         {names && <PeopleTabs names={names} looks={looks} who={me} at={who} onPick={setWho} />}
-        <div className="verdict"><strong>{totals[who]}</strong><span>{totals[who] === 1 ? 'Punkt' : 'Punkte'}<b>{names ? placing(totals, who) : rank[1]}</b></span>
+        <div className="verdict"><strong>{totals[who]}</strong><span>{totals[who] === 1 ? 'Punkt' : 'Punkte'}<b>{names ? placing(memory, who) : rank[1]}</b></span>
           <span className="faces">{lodgers.map((c) => <img key={c.id} src={animalImage(c.id)} alt={animal(c.id).name} title={animal(c.id).name} />)}</span></div>
         <div className="pair"><button type="button" onClick={() => setSheet('points')}>Punkte</button>{hasWebGL && <button type="button" className="with-icon" onClick={() => setSheet('photo')}><CameraIcon />Bild</button>}</div>
         {album.length > 1 && <nav className="leaf"><button type="button" className="round" aria-label="Neuere Insel" disabled={at === 0} onClick={() => turn(at - 1)}><BackIcon /></button><span>{at + 1} von {album.length}</span><button type="button" className="round" aria-label="Ältere Insel" disabled={at === album.length - 1} onClick={() => turn(at + 1)}><NextIcon /></button></nav>}

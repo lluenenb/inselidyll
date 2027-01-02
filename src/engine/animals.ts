@@ -53,7 +53,7 @@ export const ANIMALS: AnimalCard[] = [
 /** Thailand-Paket: fast alle Lebensräume verbinden drei verschiedene Landschaften, die Originale nur zwei. */
 const THAILAND: AnimalCard[] = [
   { id: 'elephant', name: 'Elefant', habitat: 'Blumen mit Wasser und **Baum 3**, alle drei berühren sich', pattern: [at(0, 0, 'field'), at(1, 0, 'tree', 3), at(0, 1, 'water')], points: [5, 11, 18] },
-  { id: 'tiger', name: 'Tiger', habitat: '**Berg 2** mit **Baum 2** und Wasser, alle drei berühren sich', pattern: [at(0, 0, 'mountain', 2), at(1, 0, 'tree', 2), at(0, 1, 'water')], points: [5, 11, 18] },
+  { id: 'xtiger', name: 'Tiger', habitat: '**Berg 2** mit **Baum 2** und Wasser, alle drei berühren sich', pattern: [at(0, 0, 'mountain', 2), at(1, 0, 'tree', 2), at(0, 1, 'water')], points: [6, 13, 21] },
   { id: 'gibbon', name: 'Gibbon', habitat: '**Baum 2** am Ende einer Reihe, daneben **Berg 1**, dann Gebäude', pattern: [at(0, 0, 'tree', 2), at(1, 0, 'mountain', 1), at(2, 0, 'building')], points: [5, 11, 18] },
   { id: 'hornbill', name: 'Nashornvogel', habitat: '**Baum 3**, versetzt zwischen Blumen und **Berg 1**', pattern: [at(0, 0, 'tree', 3), at(-1, 0, 'field'), at(1, -1, 'mountain', 1)], points: [5, 11, 18] },
   { id: 'buffalo', name: 'Wasserbüffel', habitat: 'Wasser am Ende einer Reihe, daneben Blumen, dann Gebäude', pattern: [at(0, 0, 'water'), at(1, 0, 'field'), at(2, 0, 'building')], points: [5, 10, 16] },
@@ -65,7 +65,7 @@ const THAILAND: AnimalCard[] = [
 /** `stones` kommen zusätzlich in den Beutel, damit die Lebensräume des Pakets nicht zu selten aufgehen. */
 const HEIMAT: AnimalCard[] = [
   { id: 'xowl', name: 'Uhu', habitat: '**Baum 3** neben **Berg 2**', pattern: [at(0, 0, 'tree', 3), at(1, 0, 'mountain', 2)], points: [5, 12] },
-  { id: 'xfox', name: 'Fuchs', habitat: '**Baum 1**, versetzt zwischen Blumen und **Berg 1**', pattern: [at(0, 0, 'tree', 1), at(-1, 0, 'field'), at(1, -1, 'mountain', 1)], points: [5, 10, 16] },
+  { id: 'xfox2', name: 'Fuchs', habitat: '**Baum 1**, versetzt zwischen Blumen und **Berg 1**', pattern: [at(0, 0, 'tree', 1), at(-1, 0, 'field'), at(1, -1, 'mountain', 1)], points: [4, 9, 14] },
   { id: 'xbeaver', name: 'Biber', habitat: 'Wasser mit **Baum 2** und **Baum 1**, alle drei berühren sich', pattern: [at(0, 0, 'water'), at(1, 0, 'tree', 2), at(0, 1, 'tree', 1)], points: [5, 11, 17] },
   { id: 'xstork', name: 'Storch', habitat: 'Gebäude am Ende einer Reihe, daneben Wasser, dann Wasser', pattern: [at(0, 0, 'building'), at(1, 0, 'water'), at(2, 0, 'water')], points: [5, 10, 16] },
   { id: 'xturtle', name: 'Schildkröte', habitat: 'Wasser, versetzt zwischen zweimal **Berg 1**', pattern: [at(0, 0, 'water'), at(-1, 0, 'mountain', 1), at(1, -1, 'mountain', 1)], points: [4, 10, 16] },
@@ -76,7 +76,7 @@ const HEIMAT: AnimalCard[] = [
 const FARM: AnimalCard[] = [
   { id: 'cow', name: 'Kuh', habitat: 'Blumen, versetzt zwischen Blumen und Wasser', pattern: [at(0, 0, 'field'), at(-1, 0, 'field'), at(1, -1, 'water')], points: [3, 7, 12] },
   { id: 'pig', name: 'Schwein', habitat: 'Wasser mit Gebäude und Blumen, alle drei berühren sich', pattern: [at(0, 0, 'water'), at(1, 0, 'building'), at(0, 1, 'field')], points: [5, 10, 16] },
-  { id: 'horse', name: 'Pferd', habitat: 'Drei Blumenfelder in einer Reihe, dann Gebäude', pattern: [at(0, 0, 'field'), at(1, 0, 'field'), at(2, 0, 'field'), at(3, 0, 'building')], points: [9, 20] },
+  { id: 'xhorse', name: 'Pferd', habitat: 'Drei Blumenfelder in einer Reihe, dann Gebäude', pattern: [at(0, 0, 'field'), at(1, 0, 'field'), at(2, 0, 'field'), at(3, 0, 'building')], points: [8, 18] },
   { id: 'farmsheep', name: 'Schaf', habitat: 'Blumen mit zweimal **Berg 1**, alle drei berühren sich', pattern: [at(0, 0, 'field'), at(1, 0, 'mountain', 1), at(0, 1, 'mountain', 1)], points: [4, 8, 13] },
   { id: 'farmhen', name: 'Huhn', habitat: 'Blumen neben Gebäude', pattern: [at(0, 0, 'field'), at(1, 0, 'building')], points: [2, 5, 9, 14] },
   { id: 'goat', name: 'Ziege', habitat: '**Berg 3** neben **Baum 1**', pattern: [at(0, 0, 'mountain', 3), at(1, 0, 'tree', 1)], points: [5, 11] },
@@ -118,6 +118,9 @@ export const PACKS: Pack[] = [
 
 /** Frühere Tiere: kommen nicht mehr ins Spiel, damit begonnene Partien aber zu Ende gespielt werden können. */
 const RETIRED: AnimalCard[] = [
+  { id: 'tiger', name: 'Tiger', habitat: '**Berg 2** mit **Baum 2** und Wasser, alle drei berühren sich', pattern: [at(0, 0, 'mountain', 2), at(1, 0, 'tree', 2), at(0, 1, 'water')], points: [5, 11, 18] },
+  { id: 'xfox', name: 'Fuchs', habitat: '**Baum 1**, versetzt zwischen Blumen und **Berg 1**', pattern: [at(0, 0, 'tree', 1), at(-1, 0, 'field'), at(1, -1, 'mountain', 1)], points: [5, 10, 16] },
+  { id: 'horse', name: 'Pferd', habitat: 'Drei Blumenfelder in einer Reihe, dann Gebäude', pattern: [at(0, 0, 'field'), at(1, 0, 'field'), at(2, 0, 'field'), at(3, 0, 'building')], points: [9, 20] },
   { id: 'betta', name: 'Kampffisch', habitat: 'Wasser neben Blumen', pattern: [at(0, 0, 'water'), at(1, 0, 'field')], points: [2, 5, 8, 12] },
   { id: 'monitor', name: 'Bindenwaran', habitat: '**Berg 1** neben Wasser', pattern: [at(0, 0, 'mountain', 1), at(1, 0, 'water')], points: [2, 5, 8, 12] },
   { id: 'beaver', name: 'Biber', habitat: 'Wasser mit **Baum 1** und **Baum 2**, alle drei berühren sich', pattern: [at(0, 0, 'water'), at(1, 0, 'tree', 2), at(0, 1, 'tree', 1)], points: [5, 11, 18] },
@@ -143,7 +146,7 @@ const RETIRED: AnimalCard[] = [
 ];
 const KNOWN = [...ANIMALS, ...PACKS.flatMap((p) => p.animals), ...RETIRED];
 /** Neu abgestimmte Karten bekommen eine neue Kennung, damit gespeicherte Partien ihre alten Punkte behalten. Die Figur bleibt dieselbe. */
-export const FIGURE_OF: Record<string, string> = { xbetta: 'betta', xmonitor: 'monitor', xowl: 'owl', xfox: 'fox', xbeaver: 'beaver', xstork: 'stork', xturtle: 'turtle', xdeer: 'deer', xbutterfly: 'butterfly', xbadger: 'badger', farmsheep: 'sheep', farmhen: 'hen' };
+export const FIGURE_OF: Record<string, string> = { xbetta: 'betta', xmonitor: 'monitor', xowl: 'owl', xfox: 'fox', xfox2: 'fox', xtiger: 'tiger', xhorse: 'horse', xbeaver: 'beaver', xstork: 'stork', xturtle: 'turtle', xdeer: 'deer', xbutterfly: 'butterfly', xbadger: 'badger', farmsheep: 'sheep', farmhen: 'hen' };
 /** Alle Tiere mit eigener Figur, auch frühere. */
 export const FIGURES = KNOWN.map((a) => a.id).filter((id) => !FIGURE_OF[id]);
 

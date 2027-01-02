@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { emptyBoard } from '../engine/game';
-import { albumStats, mergeAlbums, placeOf, type Memory } from './album';
+import { emptyBoard, placesOf } from '../engine/game';
+import { albumStats, mergeAlbums, playersOf, type Memory } from './album';
 
 const player = (fields: number, frogs: number) => {
   const cells = emptyBoard();
@@ -9,8 +9,12 @@ const player = (fields: number, frogs: number) => {
 };
 const game = (me: number, ...players: Memory['players']): Memory => ({ date: 1, me, looks: [], packs: [], players });
 
-test('Gleichstand teilt sich den Platz', () => {
-  expect([0, 1, 2].map((i) => placeOf([80, 80, 60], i))).toEqual([1, 1, 3]);
+test('Bei Gleichstand gewinnt, wer mehr Tiere hat, sonst teilt man sich den Platz', () => {
+  const places = (...players: Memory['players']) => placesOf(playersOf(game(0, ...players)));
+  // Zwei Blumenfelder bringen 5 Punkte, ein Igel auch.
+  const hedgehog = { ...player(0, 0), cards: [{ id: 'hedgehog', placed: 1 }] };
+  expect(places(player(2, 0), hedgehog, player(0, 0))).toEqual([2, 1, 3]);
+  expect(places(player(2, 0), player(2, 0), player(0, 1))).toEqual([1, 1, 3]);
 });
 test('Profil zählt nur die eigene Insel', () => {
   const s = albumStats([game(0, player(2, 2)), game(1, player(0, 5), player(0, 1)), game(0, player(0, 3), player(0, 3))]);

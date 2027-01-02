@@ -1,7 +1,7 @@
 import { serverNow } from '../online/client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { animal, habitats } from '../engine/animals';
-import { adoptLate, apply, canAdopt, canTake, END_AT_FREE_CELLS, freeCells, isComplete, MAX_OPEN_CARDS, openCards, score, type Action } from '../engine/game';
+import { adoptLate, apply, canAdopt, canTake, END_AT_FREE_CELLS, freeCells, isComplete, MAX_OPEN_CARDS, openCards, placesOf, score, type Action } from '../engine/game';
 import { lastStepOn, withoutStep } from '../engine/revise';
 import { sync } from '../online/account';
 import { hostOf, looksOf, NUDGE_MS, pausedBy, type OnlineGame } from '../online/protocol';
@@ -568,7 +568,7 @@ export function GameScreen({ start, tutorial = false, table, onMenu, onNew }: Pr
       {open === 'rules' && <Rules onClose={() => setOpen(null)} />}
       {open === 'score' && <ScoreSheet players={game.players} names={names} looks={looks} who={who} at={watching ?? who} onPick={(i) => setWatching(i === who ? null : i)} onClose={() => setOpen(null)} />}
       {game.over && finale && <Finale players={game.players} names={names} looks={looks} me={who} sceneRef={scene} onIsland={(island) => setFinale({ island })} onDone={() => { setFinale(null); setResult(true); }} />}
-      {game.over && result && <Result played={played?.ms} onFinale={() => { setResult(false); setFinale({ island: who }); }} looks={looks} scores={game.players.map(score)} me={who} names={names} best={record.best} isRecord={record.isNew}
+      {game.over && result && <Result played={played?.ms} onFinale={() => { setResult(false); setFinale({ island: who }); }} looks={looks} scores={game.players.map(score)} places={placesOf(game.players)} me={who} names={names} best={record.best} isRecord={record.isNew}
         host={table && names![hostOf(table.room)]} onAgain={!table ? onNew : who === hostOf(table.room) ? () => void online(table.again(), () => setResult(false)) : undefined} onPhoto={hasWebGL ? () => setOpen('photo') : undefined} onLook={() => setResult(false)} onMenu={onMenu} />}
     </main></EnlargeCard.Provider>
   );

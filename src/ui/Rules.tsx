@@ -17,6 +17,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
       </ol>
       <p>Die Partie endet, wenn höchstens zwei Felder frei bleiben oder der Beutel leer ist. Zu mehreren wird die Runde noch zu Ende gespielt. Die letzte Runde sagt das Spiel automatisch an. Auch der Himmel verrät es: Je weniger Felder auf der vollsten Insel frei sind, desto später wird der Tag, für alle gleich.</p>
       <h3>Zu mehreren</h3>
+      <p>Wer die meisten Punkte hat, gewinnt. Bei Gleichstand liegt vorn, wer mehr Tiere angesiedelt hat.</p>
       <p><strong>Nacheinander:</strong> Erst wenn jemand fertig gebaut hat, ist die nächste Person dran. Alle anderen sehen live zu. Nimmt eine ganze Runde lang niemand ein Tier, kommen fünf neue Tiere in die Mitte. Vertippt? Du kannst die anderen bitten, deinen Zug zurücknehmen zu dürfen, bis die nächste Person fertig ist. Die Mehrheit entscheidet.</p>
       <p><strong>Nebeneinander:</strong> Du baust in Ruhe, während die nächste Person schon Steine nimmt.</p>
       <h3>Landschaften</h3>

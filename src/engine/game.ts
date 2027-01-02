@@ -194,6 +194,12 @@ export function score(p: Player): Score {
   return { land, animals, total: Object.values(land).reduce((a, b) => a + b, 0) + animals };
 }
 
+/** Plätze aller Personen. Bei gleichen Punkten liegt vorn, wer mehr Tiere angesiedelt hat; ist auch das gleich, teilt man sich den Platz. */
+export function placesOf(players: Player[]): number[] {
+  const all = players.map((p) => ({ total: score(p).total, animals: p.cards.reduce((n, c) => n + c.placed, 0) }));
+  return all.map((a) => all.filter((b) => b.total > a.total || (b.total === a.total && b.animals > a.animals)).length + 1);
+}
+
 /** Nachträglich ein Tier nehmen. Wird erst durch die Bauschritte dieses Zugs ein Platz frei, gelten sie danach als fest. */
 export function adoptLate(g: Game, who: number, card: string, actions: Action[]): Game | null {
   const direct = apply(g, who, { type: 'adopt', card });

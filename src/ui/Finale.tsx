@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type RefObject } from 'react';
 import { animal } from '../engine/animals';
-import { score, type Player } from '../engine/game';
+import { placesOf, score, type Player } from '../engine/game';
 import type { BoardScene } from '../scene/BoardScene';
 import { animalImage, heroImage } from '../scene/cardArt';
 import { RANKS } from './Result';
@@ -24,8 +24,8 @@ const CONFETTI = Array.from({ length: 44 }, (_, i) => ({
 /** Rundflug über alle Inseln, vom letzten zum ersten Platz, und danach die Siegerehrung. */
 export function Finale({ players, names, looks, me, sceneRef, onIsland, onDone }: Props) {
   const ranked = useMemo(() => {
-    const all = players.map((p, who) => ({ who, total: score(p).total, look: looks[who] ?? favourite(p) })).sort((a, b) => b.total - a.total || a.who - b.who);
-    return all.map((r) => ({ ...r, place: all.filter((o) => o.total > r.total).length + 1 }));
+    const places = placesOf(players);
+    return players.map((p, who) => ({ who, place: places[who], total: score(p).total, look: looks[who] ?? favourite(p) })).sort((a, b) => a.place - b.place || a.who - b.who);
   }, [players, looks]);
   const route = useMemo(() => [...ranked].reverse(), [ranked]);
   const [stop, setStop] = useState(0);

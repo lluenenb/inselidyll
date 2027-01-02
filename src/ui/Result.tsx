@@ -15,6 +15,8 @@ export const RANKS: [number, string, string][] = [
 ];
 
 interface Props {
+  /** Platz jeder Person, bei Gleichstand nach Zahl der Tiere. */
+  places: number[];
   scores: Score[]; me: number; names?: string[]; looks: string[]; best: number; isRecord: boolean;
   /** Verbrauchte Spielzeit je Person, wenn mitgezählt. */
   played?: number[];
@@ -23,7 +25,7 @@ interface Props {
   onAgain?: () => void; onPhoto?: () => void; onLook: () => void; onFinale: () => void; onMenu: () => void;
 }
 
-export function Result({ scores, me, names, looks, best, isRecord, played, host, onAgain, onPhoto, onLook, onFinale, onMenu }: Props) {
+export function Result({ places, scores, me, names, looks, best, isRecord, played, host, onAgain, onPhoto, onLook, onFinale, onMenu }: Props) {
   const score = scores[me];
   // Zu mehreren zeigt ein Tipp auf eine Person deren Verteilung, am Anfang steht die eigene.
   const [at, setAt] = useState(me);
@@ -31,15 +33,17 @@ export function Result({ scores, me, names, looks, best, isRecord, played, host,
   const rank = RANKS.findIndex(([min]) => score.total >= min), next = RANKS[rank - 1];
   const rows = [...(Object.keys(score.land) as Kind[]).map((k) => ({ name: KIND_NAME[k], n: shown.land[k], color: KIND_COLOR[k] })),
     { name: 'Tiere', n: shown.animals, color: '#f08a35' }];
-  const max = Math.max(1, ...scores.flatMap((s) => [...Object.values(s.land), s.animals])), top = Math.max(...scores.map((s) => s.total));
-  const winners = names?.filter((_, i) => scores[i].total === top) ?? [];
-  const order = scores.map((s, i) => ({ i, n: s.total })).sort((a, b) => b.n - a.n);
-  const title = !names ? RANKS[rank][1] : score.total === top ? (winners.length > 1 ? 'Geteilter Sieg!' : 'Du hast gewonnen!') : `${winners.join(' und ')} ${winners.length > 1 ? 'gewinnen' : 'gewinnt'}!`;
+  const max = Math.max(1, ...scores.flatMap((s) => [...Object.values(s.land), s.animals]));
+  const winners = names?.filter((_, i) => places[i] === 1) ?? [];
+  // Nur erwähnen, wenn die Tiere den Sieg entschieden haben.
+  const byAnimals = winners.length === 1 && scores.filter((s) => s.total === scores[places.indexOf(1)].total).length > 1;
+  const order = scores.map((s, i) => ({ i, n: s.total })).sort((a, b) => places[a.i] - places[b.i]);
+  const title = !names ? RANKS[rank][1] : places[me] === 1 ? (winners.length > 1 ? 'Geteilter Sieg!' : 'Du hast gewonnen!') : `${winners.join(' und ')} ${winners.length > 1 ? 'gewinnen' : 'gewinnt'}!`;
   return (
     <Modal title={title} onClose={onLook}>
       <div className="result">
-        {names ? <ol className="ranking">{order.map(({ i, n }) => <li key={i} className={`${i === me ? 'me' : ''}${i === at ? ' at' : ''}`}><button type="button" aria-pressed={i === at} aria-label={`${i === me ? 'Deine Punkte' : `Punkte von ${names[i]}`}: ${n}, Verteilung zeigen`} onClick={() => setAt(i)}>
-          <b>{order.filter((o) => o.n > n).length + 1}.</b><img src={animalImage(looks[i])} alt="" /><span>{names[i]}</span>{played && <time aria-label={`Spielzeit ${playedText(played[i])}`}>{playedText(played[i])}</time>}<strong>{n}</strong></button></li>)}</ol>
+        {names ? <><ol className="ranking">{order.map(({ i, n }) => <li key={i} className={`${i === me ? 'me' : ''}${i === at ? ' at' : ''}`}><button type="button" aria-pressed={i === at} aria-label={`${i === me ? 'Deine Punkte' : `Punkte von ${names[i]}`}: ${n}, Verteilung zeigen`} onClick={() => setAt(i)}>
+          <b>{places[i]}.</b><img src={animalImage(looks[i])} alt="" /><span>{names[i]}</span>{played && <time aria-label={`Spielzeit ${playedText(played[i])}`}>{playedText(played[i])}</time>}<strong>{n}</strong></button></li>)}</ol>{byAnimals && <p>Gleich viele Punkte: Mehr angesiedelte Tiere entscheiden.</p>}</>
         : <><p className="result-total"><strong>{score.total}</strong> Punkte</p><p>{RANKS[rank][2]} {next && `Noch ${next[0] - score.total} bis „${next[1]}“.`}</p></>}
         <p className="result-best">{isRecord ? 'Dein neuer Rekord!' : `Dein Rekord: ${best}`}</p>
         {names && <h3>{at === me ? 'Deine Punkte' : `Punkte von ${names[at]}`}</h3>}

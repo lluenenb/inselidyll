@@ -1,5 +1,5 @@
 import { FIGURE_OF } from '../engine/animals';
-import { score, type Game, type Player } from '../engine/game';
+import { placesOf, score, type Game, type Player } from '../engine/game';
 import type { Land } from '../engine/landscape';
 
 /** Eine beendete Partie mit den Inseln aller. Liegt auf diesem Gerät und, mit Profil-Code, auch auf dem Server. */
@@ -32,8 +32,6 @@ export function rememberIsland(game: Game, me: number, names: string[] | undefin
 /** Die Spieler einer gemerkten Partie so, wie das Spiel sie kennt. */
 export const playersOf = (m: Memory): Player[] => m.players.map((p) => ({ ...p, hand: [], building: false }));
 export const totalsOf = (m: Memory) => playersOf(m).map((p) => score(p).total);
-/** Platz von Person `i`; bei Gleichstand teilen sich mehrere denselben. */
-export const placeOf = (totals: number[], i: number) => totals.filter((n) => n > totals[i]).length + 1;
 
 /** Zahlen fürs Profil. Gezählt wird immer nur die eigene Insel. */
 export function albumStats(album: Memory[]) {
@@ -43,7 +41,7 @@ export function albumStats(album: Memory[]) {
     const totals = totalsOf(m);
     record = Math.max(record, totals[m.me]);
     // Siege zählen nur gegen Menschen.
-    if (totals.length > 1 && !m.bots) { shared++; if (placeOf(totals, m.me) === 1) wins++; }
+    if (totals.length > 1 && !m.bots) { shared++; if (placesOf(playersOf(m))[m.me] === 1) wins++; }
     for (const c of m.players[m.me].cards) if (c.placed) { const id = FIGURE_OF[c.id] ?? c.id; lodgers.set(id, (lodgers.get(id) ?? 0) + c.placed); }
   }
   return { games: album.length, shared, wins, record, lodgers: [...lodgers].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n) };
